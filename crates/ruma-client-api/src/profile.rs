@@ -20,6 +20,8 @@ pub mod get_profile_field;
 mod profile_field_serde;
 #[cfg(feature = "unstable-msc4536")]
 pub mod query_profile;
+#[cfg(feature = "unstable-msc4437")]
+pub mod replace_profile;
 pub mod set_avatar_url;
 pub mod set_display_name;
 pub mod set_profile_field;
