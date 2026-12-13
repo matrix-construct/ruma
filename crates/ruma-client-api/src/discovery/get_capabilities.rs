@@ -22,6 +22,8 @@ pub mod v3 {
     use maplit::btreemap;
     #[cfg(feature = "unstable-msc4540")]
     use ruma_common::api::OAuthClientScope;
+    #[cfg(feature = "unstable-msc4174")]
+    use ruma_common::serde::default_on_error;
     use ruma_common::{
         RoomVersionId,
         api::{auth_scheme::AccessToken, request, response},
@@ -76,6 +78,28 @@ pub mod v3 {
         /// Maximum number of scheduled delayed events per user, if the server enforces a limit.
         #[serde(skip_serializing_if = "Option::is_none")]
         pub max_scheduled: Option<UInt>,
+    }
+
+    /// Web Push support defined by [MSC4174].
+    ///
+    /// The same type describes the stable and unstable capability names.
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+    #[cfg_attr(not(ruma_unstable_exhaustive_types), non_exhaustive)]
+    pub struct WebPushCapability {
+        /// Whether the user can register Web Push pushers.
+        ///
+        /// A missing or non-boolean value reads as `false`, which the MSC defines as unavailable.
+        #[serde(default, deserialize_with = "default_on_error")]
+        pub enabled: bool,
+
+        /// The server's VAPID public key, an uncompressed P-256 point in unpadded base64url.
+        ///
+        /// Empty when the server omits it or sends something other than a string.
+        #[serde(default, deserialize_with = "default_on_error")]
+        pub vapid: String,
     }
 
     impl Request {
@@ -186,6 +210,20 @@ pub mod v3 {
         )]
         pub unstable_delayed_events: Option<DelayedEventsCapability>,
 
+        /// Web Push support under the stable name from [MSC4174].
+        ///
+        /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+        #[cfg(feature = "unstable-msc4174")]
+        #[serde(rename = "m.webpush", skip_serializing_if = "Option::is_none")]
+        pub webpush: Option<WebPushCapability>,
+
+        /// Web Push support under the unstable name from [MSC4174].
+        ///
+        /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+        #[cfg(feature = "unstable-msc4174")]
+        #[serde(rename = "org.matrix.msc4174.webpush", skip_serializing_if = "Option::is_none")]
+        pub unstable_webpush: Option<WebPushCapability>,
+
         /// Any other custom capabilities that the server supports outside of the specification,
         /// labeled using the Java package naming convention and stored as arbitrary JSON values.
         #[serde(flatten)]
@@ -226,6 +264,12 @@ pub mod v3 {
                 #[cfg(feature = "unstable-msc4140")]
                 #[serde(rename = "org.matrix.msc4140.delayed_events", default)]
                 unstable_delayed_events: Option<DelayedEventsCapability>,
+                #[cfg(feature = "unstable-msc4174")]
+                #[serde(rename = "m.webpush", default)]
+                webpush: Option<WebPushCapability>,
+                #[cfg(feature = "unstable-msc4174")]
+                #[serde(rename = "org.matrix.msc4174.webpush", default)]
+                unstable_webpush: Option<WebPushCapability>,
                 #[serde(flatten)]
                 custom_capabilities: BTreeMap<String, JsonValue>,
             }
@@ -256,6 +300,10 @@ pub mod v3 {
                 delayed_events: helper.delayed_events,
                 #[cfg(feature = "unstable-msc4140")]
                 unstable_delayed_events: helper.unstable_delayed_events,
+                #[cfg(feature = "unstable-msc4174")]
+                webpush: helper.webpush,
+                #[cfg(feature = "unstable-msc4174")]
+                unstable_webpush: helper.unstable_webpush,
                 custom_capabilities: helper.custom_capabilities,
             })
         }
@@ -302,6 +350,12 @@ pub mod v3 {
                 "org.matrix.msc4140.delayed_events" => {
                     self.unstable_delayed_events.as_ref().map(serialize).map(Cow::Owned)
                 }
+                #[cfg(feature = "unstable-msc4174")]
+                "m.webpush" => self.webpush.as_ref().map(serialize).map(Cow::Owned),
+                #[cfg(feature = "unstable-msc4174")]
+                "org.matrix.msc4174.webpush" => {
+                    self.unstable_webpush.as_ref().map(serialize).map(Cow::Owned)
+                }
                 _ => self.custom_capabilities.get(capability).map(Cow::Borrowed),
             }
         }
@@ -341,6 +395,12 @@ pub mod v3 {
                 #[cfg(feature = "unstable-msc4140")]
                 "org.matrix.msc4140.delayed_events" => {
                     self.unstable_delayed_events = Some(from_json_value(value)?);
+                }
+                #[cfg(feature = "unstable-msc4174")]
+                "m.webpush" => self.webpush = Some(from_json_value(value)?),
+                #[cfg(feature = "unstable-msc4174")]
+                "org.matrix.msc4174.webpush" => {
+                    self.unstable_webpush = Some(from_json_value(value)?);
                 }
                 _ => {
                     self.custom_capabilities.insert(capability.to_owned(), value);
@@ -706,6 +766,16 @@ pub mod v3 {
         }
     }
 
+    #[cfg(feature = "unstable-msc4174")]
+    impl WebPushCapability {
+        /// Creates a Web Push capability with the given flag and VAPID public key.
+        ///
+        /// MSC4174 requires a server to send its key; an empty `vapid` stands for a missing one.
+        pub fn new(enabled: bool, vapid: String) -> Self {
+            Self { enabled, vapid }
+        }
+    }
+
     #[cfg(test)]
     mod tests {
         #[cfg(feature = "unstable-msc4140")]
@@ -717,6 +787,8 @@ pub mod v3 {
 
         #[cfg(feature = "unstable-msc4140")]
         use super::DelayedEventsCapability;
+        #[cfg(feature = "unstable-msc4174")]
+        use super::WebPushCapability;
         #[allow(deprecated)]
         use super::{
             AccountModerationCapability, Capabilities, ChangePasswordCapability,
@@ -754,6 +826,10 @@ pub mod v3 {
                     Some(uint!(2000)),
                     None,
                 )),
+                #[cfg(feature = "unstable-msc4174")]
+                webpush: Some(WebPushCapability::new(true, "stable".to_owned())),
+                #[cfg(feature = "unstable-msc4174")]
+                unstable_webpush: Some(WebPushCapability::new(false, "unstable".to_owned())),
                 custom_capabilities: Default::default(),
             }
         }
@@ -808,6 +884,58 @@ pub mod v3 {
             .unwrap();
 
             assert!(caps.profile_fields.unwrap().enabled);
+        }
+
+        #[cfg(feature = "unstable-msc4174")]
+        #[test]
+        fn webpush_capabilities_coexist() {
+            let json = serde_json::json!({
+                "m.webpush": { "enabled": true, "vapid": "stable" },
+                "org.matrix.msc4174.webpush": { "enabled": false, "vapid": "unstable" },
+            });
+
+            let caps: Capabilities = serde_json::from_value(json.clone()).unwrap();
+
+            assert_eq!(caps.webpush, Some(WebPushCapability::new(true, "stable".to_owned())));
+            assert_eq!(
+                caps.unstable_webpush,
+                Some(WebPushCapability::new(false, "unstable".to_owned()))
+            );
+            assert!(caps.custom_capabilities.is_empty());
+
+            let serialized = to_json_value(&caps).unwrap();
+
+            assert_eq!(serialized["m.webpush"], json["m.webpush"]);
+            assert_eq!(
+                serialized["org.matrix.msc4174.webpush"],
+                json["org.matrix.msc4174.webpush"]
+            );
+        }
+
+        #[cfg(feature = "unstable-msc4174")]
+        #[test]
+        fn webpush_capability_tolerates_missing_vapid() {
+            let json = serde_json::json!({ "org.matrix.msc4174.webpush": { "enabled": true } });
+            let caps: Capabilities = serde_json::from_value(json).unwrap();
+
+            assert_eq!(caps.unstable_webpush, Some(WebPushCapability::new(true, String::new())));
+        }
+
+        #[cfg(feature = "unstable-msc4174")]
+        #[test]
+        fn malformed_webpush_capability_reads_as_unavailable() {
+            let json = serde_json::json!({
+                "m.webpush": {},
+                "org.matrix.msc4174.webpush": { "enabled": "true", "vapid": 7 },
+                "com.example.custom": { "enabled": true },
+            });
+
+            let caps: Capabilities = serde_json::from_value(json).unwrap();
+            let unavailable = Some(WebPushCapability::default());
+
+            assert_eq!(caps.webpush, unavailable);
+            assert_eq!(caps.unstable_webpush, unavailable);
+            assert!(caps.custom_capabilities.contains_key("com.example.custom"));
         }
     }
 }

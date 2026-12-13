@@ -11,6 +11,7 @@ Breaking changes:
 
 Improvements:
 
+- Add the MSC4174 Web Push capability as `Capabilities::webpush` and `unstable_webpush`.
 - Add the MSC4174 `pushers/ack` endpoint as `push::ack_pusher::unstable`.
 - Add the MSC4174 Web Push pusher kinds and `Pusher::activated`, behind `unstable-msc4174`.
 - `push::set_pusher::v3::Response` carries a `created` flag mapping to 201 or 200.
