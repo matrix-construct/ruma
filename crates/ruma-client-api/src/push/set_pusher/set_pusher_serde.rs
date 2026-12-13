@@ -87,6 +87,8 @@ mod tests {
                 device_display_name: "My Phone".into(),
                 profile_tag: None,
                 lang: "en".into(),
+                #[cfg(feature = "unstable-msc4174")]
+                activated: None,
             },
             append: false,
         });

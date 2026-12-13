@@ -1,6 +1,8 @@
 //! Endpoints for push notifications.
 use std::{error::Error, fmt};
 
+#[cfg(feature = "unstable-msc4174")]
+use ruma_common::push::PushFormat;
 pub use ruma_common::push::RuleKind;
 use ruma_common::{
     push::{
@@ -207,6 +209,16 @@ pub enum PusherKind {
     /// A pusher that emails the user with unread notifications.
     Email(EmailPusherData),
 
+    /// A pusher that sends encrypted Web Push messages, from [MSC4174].
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    WebPush(WebPushPusherData),
+
+    /// The unstable kind `org.matrix.msc4174.webpush` of [`WebPush`](Self::WebPush).
+    #[cfg(feature = "unstable-msc4174")]
+    UnstableWebPush(WebPushPusherData),
+
     #[doc(hidden)]
     _Custom(CustomPusherData),
 }
@@ -238,6 +250,15 @@ pub struct Pusher {
 
     /// The preferred language for receiving notifications (e.g. 'en' or 'en-US')
     pub lang: Lang,
+
+    /// Whether a Web Push pusher has been activated, from [MSC4174].
+    ///
+    /// Only a server sets it, on the Web Push pushers it lists; a client never sends it.
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub activated: Option<bool>,
 }
 
 /// Initial set of fields of `Pusher`.
@@ -270,7 +291,16 @@ impl From<PusherInit> for Pusher {
     fn from(init: PusherInit) -> Self {
         let PusherInit { ids, kind, app_display_name, device_display_name, profile_tag, lang } =
             init;
-        Self { ids, kind, app_display_name, device_display_name, profile_tag, lang }
+        Self {
+            ids,
+            kind,
+            app_display_name,
+            device_display_name,
+            profile_tag,
+            lang,
+            #[cfg(feature = "unstable-msc4174")]
+            activated: None,
+        }
     }
 }
 
@@ -312,10 +342,58 @@ impl EmailPusherData {
     }
 }
 
+/// Information for a Web Push pusher, from [MSC4174].
+///
+/// `url` and `auth` are strings rather than parsed types, so a stored pusher never fails to
+/// deserialize over their encoding; a server validates them when the pusher is set.
+///
+/// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+#[cfg(feature = "unstable-msc4174")]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(not(ruma_unstable_exhaustive_types), non_exhaustive)]
+pub struct WebPushPusherData {
+    /// The HTTPS URL of the push resource to send messages to.
+    pub url: String,
+
+    /// The authentication secret of the subscription, in URL-safe base64 without padding.
+    pub auth: String,
+
+    /// The format to use when sending notifications.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<PushFormat>,
+
+    /// Custom data for the pusher.
+    #[serde(flatten, default, skip_serializing_if = "JsonObject::is_empty")]
+    pub data: JsonObject,
+}
+
 #[doc(hidden)]
 #[derive(Clone, Debug, Deserialize)]
 #[non_exhaustive]
 pub struct CustomPusherData {
     kind: String,
     data: JsonObject,
+}
+
+#[cfg(feature = "unstable-msc4174")]
+impl PusherKind {
+    /// Returns the data of a pusher of either Web Push kind.
+    ///
+    /// It is `None` for every other kind, including a Web Push pusher whose data did not parse.
+    pub fn web_push(&self) -> Option<&WebPushPusherData> {
+        match self {
+            Self::WebPush(data) | Self::UnstableWebPush(data) => Some(data),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(feature = "unstable-msc4174")]
+impl WebPushPusherData {
+    /// Creates a new `WebPushPusherData` with the given URL and authentication secret.
+    ///
+    /// No `format` is set and the custom data is empty.
+    pub fn new(url: String, auth: String) -> Self {
+        Self { url, auth, format: None, data: JsonObject::new() }
+    }
 }
