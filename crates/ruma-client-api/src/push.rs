@@ -15,6 +15,8 @@ use ruma_common::{
 use serde::{Deserialize, Serialize};
 use smallstr::SmallString;
 
+#[cfg(feature = "unstable-msc4174")]
+pub mod ack_pusher;
 pub mod delete_pushrule;
 pub mod get_notifications;
 pub mod get_pushers;
