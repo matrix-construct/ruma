@@ -12,6 +12,7 @@ Breaking changes:
 Improvements:
 
 - Add the MSC4174 Web Push pusher kinds and `Pusher::activated`, behind `unstable-msc4174`.
+- `push::set_pusher::v3::Response` carries a `created` flag mapping to 201 or 200.
 - Add `dehydrated_device::get_events::unstable_v2`, which matches the current state of MSC3814: it
   uses `GET` with the batch token in the `from` query parameter, and the response omits `next_batch`
   once there are no more events. `unstable_v1` is an alias of `msc3814`, the previous `POST`
