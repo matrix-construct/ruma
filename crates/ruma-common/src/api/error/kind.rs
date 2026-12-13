@@ -130,6 +130,13 @@ pub enum ErrorKind {
     /// service making the request has not created the resource.
     Exclusive,
 
+    /// `M_EXPIRED_ACTIVATION_TOKEN` means the activation token of a Web Push pusher from [MSC4174]
+    /// has expired.
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    ExpiredActivationToken,
+
     /// `M_FEATURE_DISABLED`
     ///
     /// The feature has been disabled by the server administrator.
@@ -362,6 +369,13 @@ pub enum ErrorKind {
     /// An unknown error has occurred.
     Unknown,
 
+    /// `M_UNKNOWN_ACTIVATION_TOKEN` means the Web Push pusher from [MSC4174] exists, but the
+    /// activation token is not known.
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    UnknownActivationToken,
+
     /// `M_UNKNOWN_DEVICE`
     ///
     /// The device ID supplied by the application service does not belong to the user ID during
@@ -402,6 +416,13 @@ pub enum ErrorKind {
     #[cfg(feature = "unstable-msc4140")]
     UnstableDelayTooLarge,
 
+    /// `ORG.MATRIX.MSC4174_EXPIRED_ACTIVATION_TOKEN` is the unstable spelling of
+    /// [`ExpiredActivationToken`](Self::ExpiredActivationToken) from [MSC4174].
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    UnstableExpiredActivationToken,
+
     /// `IO.ELEMENT.MSC4512_FEDPROXY_CONNECTION_FAILED`
     ///
     /// The server could not deliver a proxied federation request, from [MSC4512].
@@ -427,6 +448,13 @@ pub enum ErrorKind {
     /// [MSC4512]: https://github.com/matrix-org/matrix-spec-proposals/pull/4512
     #[cfg(feature = "unstable-msc4512")]
     UnstableFedProxyPathNotAllowed,
+
+    /// `ORG.MATRIX.MSC4174_UNKNOWN_ACTIVATION_TOKEN` is the unstable spelling of
+    /// [`UnknownActivationToken`](Self::UnknownActivationToken) from [MSC4174].
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    UnstableUnknownActivationToken,
 
     /// `M_UNSUPPORTED_ROOM_VERSION`
     ///
@@ -519,6 +547,8 @@ impl ErrorKind {
             ErrorKind::DelayTooLarge => ErrorCode::DelayTooLarge,
             ErrorKind::DuplicateAnnotation => ErrorCode::DuplicateAnnotation,
             ErrorKind::Exclusive => ErrorCode::Exclusive,
+            #[cfg(feature = "unstable-msc4174")]
+            ErrorKind::ExpiredActivationToken => ErrorCode::ExpiredActivationToken,
             ErrorKind::FeatureDisabled => ErrorCode::FeatureDisabled,
             ErrorKind::Forbidden => ErrorCode::Forbidden,
             ErrorKind::GuestAccessForbidden => ErrorCode::GuestAccessForbidden,
@@ -560,6 +590,8 @@ impl ErrorKind {
             ErrorKind::Unactionable => ErrorCode::Unactionable,
             ErrorKind::Unauthorized => ErrorCode::Unauthorized,
             ErrorKind::Unknown => ErrorCode::Unknown,
+            #[cfg(feature = "unstable-msc4174")]
+            ErrorKind::UnknownActivationToken => ErrorCode::UnknownActivationToken,
             ErrorKind::UnknownDevice => ErrorCode::UnknownDevice,
             #[cfg(feature = "unstable-msc4186")]
             ErrorKind::UnknownPos => ErrorCode::UnknownPos,
@@ -567,6 +599,8 @@ impl ErrorKind {
             ErrorKind::Unrecognized => ErrorCode::Unrecognized,
             #[cfg(feature = "unstable-msc4140")]
             ErrorKind::UnstableDelayTooLarge => ErrorCode::UnstableDelayTooLarge,
+            #[cfg(feature = "unstable-msc4174")]
+            ErrorKind::UnstableExpiredActivationToken => ErrorCode::UnstableExpiredActivationToken,
             #[cfg(feature = "unstable-msc4512")]
             ErrorKind::UnstableFedProxyConnectionFailed => {
                 ErrorCode::UnstableFedProxyConnectionFailed
@@ -577,6 +611,8 @@ impl ErrorKind {
             }
             #[cfg(feature = "unstable-msc4512")]
             ErrorKind::UnstableFedProxyPathNotAllowed => ErrorCode::UnstableFedProxyPathNotAllowed,
+            #[cfg(feature = "unstable-msc4174")]
+            ErrorKind::UnstableUnknownActivationToken => ErrorCode::UnstableUnknownActivationToken,
             ErrorKind::UnsupportedRoomVersion => ErrorCode::UnsupportedRoomVersion,
             ErrorKind::UrlNotSet => ErrorCode::UrlNotSet,
             ErrorKind::UserDeactivated => ErrorCode::UserDeactivated,
@@ -942,6 +978,13 @@ pub enum ErrorCode {
     /// service making the request has not created the resource.
     Exclusive,
 
+    /// `M_EXPIRED_ACTIVATION_TOKEN` means the activation token of a Web Push pusher from [MSC4174]
+    /// has expired.
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    ExpiredActivationToken,
+
     /// `M_FEATURE_DISABLED`
     ///
     /// The feature has been disabled by the server administrator.
@@ -1181,6 +1224,13 @@ pub enum ErrorCode {
     /// An unknown error has occurred.
     Unknown,
 
+    /// `M_UNKNOWN_ACTIVATION_TOKEN` means the Web Push pusher from [MSC4174] exists, but the
+    /// activation token is not known.
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    UnknownActivationToken,
+
     /// `M_UNKNOWN_DEVICE`
     ///
     /// The device ID supplied by the application service does not belong to the user ID during
@@ -1222,6 +1272,14 @@ pub enum ErrorCode {
     #[ruma_enum(rename = "ORG.MATRIX.MSC4140_DELAY_TOO_LARGE")]
     UnstableDelayTooLarge,
 
+    /// `ORG.MATRIX.MSC4174_EXPIRED_ACTIVATION_TOKEN` is the unstable spelling of
+    /// [`ExpiredActivationToken`](Self::ExpiredActivationToken) from [MSC4174].
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    #[ruma_enum(rename = "ORG.MATRIX.MSC4174_EXPIRED_ACTIVATION_TOKEN")]
+    UnstableExpiredActivationToken,
+
     /// `IO.ELEMENT.MSC4512_FEDPROXY_CONNECTION_FAILED`
     ///
     /// The server could not deliver a proxied federation request, from [MSC4512].
@@ -1250,6 +1308,14 @@ pub enum ErrorCode {
     #[cfg(feature = "unstable-msc4512")]
     #[ruma_enum(rename = "IO.ELEMENT.MSC4512_FEDPROXY_PATH_NOT_ALLOWED")]
     UnstableFedProxyPathNotAllowed,
+
+    /// `ORG.MATRIX.MSC4174_UNKNOWN_ACTIVATION_TOKEN` is the unstable spelling of
+    /// [`UnknownActivationToken`](Self::UnknownActivationToken) from [MSC4174].
+    ///
+    /// [MSC4174]: https://github.com/matrix-org/matrix-spec-proposals/pull/4174
+    #[cfg(feature = "unstable-msc4174")]
+    #[ruma_enum(rename = "ORG.MATRIX.MSC4174_UNKNOWN_ACTIVATION_TOKEN")]
+    UnstableUnknownActivationToken,
 
     /// `M_UNSUPPORTED_ROOM_VERSION`
     UnsupportedRoomVersion,

@@ -243,6 +243,8 @@ impl<'de> Visitor<'de> for ErrorKindVisitor {
             ErrorCode::DelayTooLarge => ErrorKind::DelayTooLarge,
             ErrorCode::DuplicateAnnotation => ErrorKind::DuplicateAnnotation,
             ErrorCode::Exclusive => ErrorKind::Exclusive,
+            #[cfg(feature = "unstable-msc4174")]
+            ErrorCode::ExpiredActivationToken => ErrorKind::ExpiredActivationToken,
             ErrorCode::FeatureDisabled => ErrorKind::FeatureDisabled,
             ErrorCode::Forbidden => ErrorKind::Forbidden,
             ErrorCode::GuestAccessForbidden => ErrorKind::GuestAccessForbidden,
@@ -344,6 +346,8 @@ impl<'de> Visitor<'de> for ErrorKindVisitor {
             ErrorCode::Unactionable => ErrorKind::Unactionable,
             ErrorCode::Unauthorized => ErrorKind::Unauthorized,
             ErrorCode::Unknown => ErrorKind::Unknown,
+            #[cfg(feature = "unstable-msc4174")]
+            ErrorCode::UnknownActivationToken => ErrorKind::UnknownActivationToken,
             ErrorCode::UnknownDevice => ErrorKind::UnknownDevice,
             #[cfg(feature = "unstable-msc4186")]
             ErrorCode::UnknownPos => ErrorKind::UnknownPos,
@@ -357,6 +361,8 @@ impl<'de> Visitor<'de> for ErrorKindVisitor {
             ErrorCode::Unrecognized => ErrorKind::Unrecognized,
             #[cfg(feature = "unstable-msc4140")]
             ErrorCode::UnstableDelayTooLarge => ErrorKind::UnstableDelayTooLarge,
+            #[cfg(feature = "unstable-msc4174")]
+            ErrorCode::UnstableExpiredActivationToken => ErrorKind::UnstableExpiredActivationToken,
             #[cfg(feature = "unstable-msc4512")]
             ErrorCode::UnstableFedProxyConnectionFailed => {
                 ErrorKind::UnstableFedProxyConnectionFailed
@@ -367,6 +373,8 @@ impl<'de> Visitor<'de> for ErrorKindVisitor {
             }
             #[cfg(feature = "unstable-msc4512")]
             ErrorCode::UnstableFedProxyPathNotAllowed => ErrorKind::UnstableFedProxyPathNotAllowed,
+            #[cfg(feature = "unstable-msc4174")]
+            ErrorCode::UnstableUnknownActivationToken => ErrorKind::UnstableUnknownActivationToken,
             ErrorCode::UnsupportedRoomVersion => ErrorKind::UnsupportedRoomVersion,
             ErrorCode::UrlNotSet => ErrorKind::UrlNotSet,
             ErrorCode::UserDeactivated => ErrorKind::UserDeactivated,
@@ -545,6 +553,11 @@ impl Serialize for ErrorKind {
             | Self::WeakPassword => {}
             #[cfg(feature = "unstable-msc4140")]
             Self::DelayTooLarge | Self::UnstableDelayTooLarge => {}
+            #[cfg(feature = "unstable-msc4174")]
+            Self::ExpiredActivationToken
+            | Self::UnknownActivationToken
+            | Self::UnstableExpiredActivationToken
+            | Self::UnstableUnknownActivationToken => {}
             #[cfg(feature = "unstable-msc4512")]
             Self::UnstableFedProxyConnectionFailed
             | Self::UnstableFedProxyDestinationDenied

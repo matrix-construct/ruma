@@ -10,6 +10,8 @@ use super::{
     WrongRoomKeysVersionErrorData,
 };
 
+#[cfg(feature = "unstable-msc4174")]
+mod activation_token;
 #[cfg(feature = "unstable-msc4140")]
 mod delayed_events;
 #[cfg(feature = "unstable-msc4512")]
