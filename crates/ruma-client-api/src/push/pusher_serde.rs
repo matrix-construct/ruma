@@ -16,6 +16,7 @@ struct PusherDeHelper {
     profile_tag: Option<ProfileTag>,
     lang: Lang,
     #[cfg(feature = "unstable-msc4174")]
+    #[serde(default, deserialize_with = "ruma_common::serde::default_on_error")]
     activated: Option<bool>,
 }
 
@@ -292,7 +293,7 @@ mod tests {
         };
         use strass::assert_let;
 
-        use crate::push::{Pusher, PusherKind, WebPushPusherData};
+        use crate::push::{Pusher, PusherKind, WebPushPusherData, set_pusher::v3::PusherPostData};
 
         const KINDS: [&str; 2] = ["webpush", "org.matrix.msc4174.webpush"];
 
@@ -365,6 +366,13 @@ mod tests {
                 assert_eq!(parsed.activated, activated);
                 assert_to_canonical_json_eq!(parsed, json);
             }
+
+            let mut json = pusher(None);
+
+            json["activated"] = json!("false");
+            let parsed: PusherPostData = from_json_value(json).unwrap();
+
+            assert_eq!(parsed.pusher.activated, None);
         }
 
         #[test]
