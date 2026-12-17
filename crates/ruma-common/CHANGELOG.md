@@ -8,6 +8,9 @@ Improvements:
 - Add the unstable federation proxy error codes for MSC4512.
 - Add the MSC4140 stable-route transition feature flag.
 - Add stable and unstable excessive-delay error codes for MSC4140.
+- Add unstable support for the push rules of [MSC4075] "MatrixRTC invites and notifications".
+
+[MSC4075]: https://github.com/matrix-org/matrix-spec-proposals/pull/4075
 
 ## 0.21.0
 

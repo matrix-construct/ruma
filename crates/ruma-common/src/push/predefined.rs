@@ -32,7 +32,11 @@ impl Ruleset {
                 ConditionalPushRule::member_event(),
                 #[cfg(feature = "unstable-msc3664")]
                 ConditionalPushRule::reply(user_id),
+                #[cfg(feature = "unstable-msc4075")]
+                ConditionalPushRule::rtc_invite_for_me(user_id),
                 ConditionalPushRule::is_user_mention(user_id),
+                #[cfg(feature = "unstable-msc4075")]
+                ConditionalPushRule::rtc_invite_for_room(),
                 ConditionalPushRule::is_room_mention(),
                 ConditionalPushRule::tombstone(),
                 ConditionalPushRule::reaction(),
@@ -348,6 +352,63 @@ impl ConditionalPushRule {
             ))]
             .into(),
             actions: Default::default(),
+        }
+    }
+
+    /// Matches a MatrixRTC invite which contains the user’s Matrix ID in the list of `user_ids`
+    /// under the `m.mentions` property.
+    ///
+    /// This rule uses the unstable prefixes defined in [MSC4075].
+    ///
+    /// [MSC4075]: https://github.com/matrix-org/matrix-spec-proposals/pull/4075
+    #[cfg(feature = "unstable-msc4075")]
+    pub fn rtc_invite_for_me(user_id: &UserId) -> Self {
+        Self {
+            rule_id: PredefinedOverrideRuleId::RtcInviteForMe.as_str().into(),
+            default: true,
+            enabled: true,
+            conditions: vec![
+                EventPropertyIs(EventPropertyIsConditionData::new(
+                    "type".to_owned(),
+                    "org.matrix.msc4075.rtc.notification".into(),
+                )),
+                EventPropertyContains(EventPropertyContainsConditionData::new(
+                    r"content.m\.mentions.user_ids".to_owned(),
+                    user_id.as_str().into(),
+                )),
+            ]
+            .into(),
+            actions: vec![Notify, SetTweak(Tweak::Sound("ring".into()))].into(),
+        }
+    }
+
+    /// Matches a MatrixRTC invite from a sender with the proper power level with the `room`
+    /// property of the `m.mentions` property set to `true`.
+    ///
+    /// This rule uses the unstable prefixes defined in [MSC4075].
+    ///
+    /// [MSC4075]: https://github.com/matrix-org/matrix-spec-proposals/pull/4075
+    #[cfg(feature = "unstable-msc4075")]
+    pub fn rtc_invite_for_room() -> Self {
+        Self {
+            rule_id: PredefinedOverrideRuleId::RtcInviteForRoom.as_str().into(),
+            default: true,
+            enabled: true,
+            conditions: vec![
+                EventPropertyIs(EventPropertyIsConditionData::new(
+                    "type".to_owned(),
+                    "org.matrix.msc4075.rtc.notification".into(),
+                )),
+                EventPropertyIs(EventPropertyIsConditionData::new(
+                    r"content.m\.mentions.room".to_owned(),
+                    true.into(),
+                )),
+                SenderNotificationPermission(SenderNotificationPermissionConditionData::new(
+                    NotificationPowerLevelsKey::Room,
+                )),
+            ]
+            .into(),
+            actions: vec![Notify, SetTweak(Tweak::Sound("ring".into()))].into(),
         }
     }
 }
@@ -674,6 +735,24 @@ pub enum PredefinedOverrideRuleId {
     #[ruma_enum(rename = ".org.matrix.msc3930.rule.poll_response")]
     PollResponse,
 
+    /// `.m.rule.rtc.invite_for_me`
+    ///
+    /// This uses the unstable prefix defined in [MSC4075].
+    ///
+    /// [MSC4075]: https://github.com/matrix-org/matrix-spec-proposals/pull/4075
+    #[cfg(feature = "unstable-msc4075")]
+    #[ruma_enum(rename = ".org.matrix.msc4075.rule.rtc.invite_for_me")]
+    RtcInviteForMe,
+
+    /// `.m.rule.rtc.invite_for_room`
+    ///
+    /// This uses the unstable prefix defined in [MSC4075].
+    ///
+    /// [MSC4075]: https://github.com/matrix-org/matrix-spec-proposals/pull/4075
+    #[cfg(feature = "unstable-msc4075")]
+    #[ruma_enum(rename = ".org.matrix.msc4075.rule.rtc.invite_for_room")]
+    RtcInviteForRoom,
+
     #[doc(hidden)]
     _Custom(PrivOwnedStr),
 }
@@ -881,7 +960,11 @@ mod tests {
 
         assert_eq!(PredefinedOverrideRuleId::Reply.as_str(), ".im.nheko.msc3664.reply");
         assert_eq!(reply_idx, member_event_idx + 1);
+        // MSC4075 puts its user invite rule right before `.m.rule.is_user_mention`.
+        #[cfg(not(feature = "unstable-msc4075"))]
         assert_eq!(user_mention_idx, reply_idx + 1);
+        #[cfg(feature = "unstable-msc4075")]
+        assert_eq!(user_mention_idx, reply_idx + 2);
 
         let rule = &ruleset.override_[reply_idx];
         assert!(rule.default);

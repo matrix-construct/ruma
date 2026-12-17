@@ -1636,6 +1636,76 @@ mod tests {
         assert_matches!(set.get_actions(&empty, &CONTEXT_ONE_TO_ONE).await, []);
     }
 
+    #[cfg(feature = "unstable-msc4075")]
+    #[apply(test!)]
+    async fn default_ruleset_applies_rtc_invite() {
+        let set = Ruleset::server_default(user_id!("@jj:server.name"));
+
+        // MSC4075 inserts each rule right before the matching mention rule.
+        let index = |id: PredefinedOverrideRuleId| set.override_.get_index_of(id.as_str()).unwrap();
+        assert_eq!(
+            index(PredefinedOverrideRuleId::RtcInviteForMe) + 1,
+            index(PredefinedOverrideRuleId::IsUserMention)
+        );
+        assert_eq!(
+            index(PredefinedOverrideRuleId::RtcInviteForRoom) + 1,
+            index(PredefinedOverrideRuleId::IsRoomMention)
+        );
+
+        let user_invite = serde_json::from_str::<Raw<JsonValue>>(
+            r#"{
+                "type": "org.matrix.msc4075.rtc.notification",
+                "sender": "@rantanplan:server.name",
+                "content": {
+                    "m.mentions": {
+                        "user_ids": ["@jj:server.name"]
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_matches!(
+            set.get_actions(&user_invite, &CONTEXT_PUBLIC_ROOM).await,
+            [Action::Notify, Action::SetTweak(Tweak::Sound(sound))] if sound.as_str() == "ring"
+        );
+        assert_eq!(
+            set.get_match(&user_invite, &CONTEXT_PUBLIC_ROOM).await.unwrap().rule_id(),
+            ".org.matrix.msc4075.rule.rtc.invite_for_me"
+        );
+
+        let room_invite = serde_json::from_str::<Raw<JsonValue>>(
+            r#"{
+                "type": "org.matrix.msc4075.rtc.notification",
+                "sender": "@rantanplan:server.name",
+                "content": {
+                    "m.mentions": {
+                        "user_ids": [],
+                        "room": true
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+        assert_matches!(
+            set.get_actions(&room_invite, &CONTEXT_PUBLIC_ROOM).await,
+            [Action::Notify, Action::SetTweak(Tweak::Sound(sound))] if sound.as_str() == "ring"
+        );
+        assert_eq!(
+            set.get_match(&room_invite, &CONTEXT_PUBLIC_ROOM).await.unwrap().rule_id(),
+            ".org.matrix.msc4075.rule.rtc.invite_for_room"
+        );
+
+        let unmentioned_invite = serde_json::from_str::<Raw<JsonValue>>(
+            r#"{
+                "type": "org.matrix.msc4075.rtc.notification",
+                "sender": "@rantanplan:server.name",
+                "content": {}
+            }"#,
+        )
+        .unwrap();
+        assert_matches!(set.get_actions(&unmentioned_invite, &CONTEXT_PUBLIC_ROOM).await, []);
+    }
+
     #[apply(test!)]
     async fn custom_ruleset_applies() {
         let message = serde_json::from_str::<Raw<JsonValue>>(
