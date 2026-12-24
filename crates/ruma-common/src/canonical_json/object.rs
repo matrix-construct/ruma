@@ -171,10 +171,9 @@ mod tests {
         const SUB_OBJECT: &str = r#"{"office":"prime minister"}"#;
 
         let sub_value: CanonicalJsonValue = serde_json::from_str(SUB_OBJECT).unwrap();
-        let sub_raw = serde_json::value::to_raw_value(&sub_value).unwrap();
         let members: [CanonicalJsonMember<_>; _] = [
             ("city", "London".into()),
-            ("occupant", sub_raw.into()),
+            ("occupant", sub_value),
             ("street", "10 Downing Street".into()),
         ];
 
