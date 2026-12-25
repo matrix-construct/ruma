@@ -33,6 +33,9 @@ pub mod v3 {
         pub room_id: OwnedRoomId,
 
         /// New visibility setting for the room.
+        ///
+        /// Defaults to `public`.
+        #[serde(default = "default_visibility")]
         pub visibility: Visibility,
     }
 
@@ -53,5 +56,38 @@ pub mod v3 {
         pub fn new() -> Self {
             Self {}
         }
+    }
+
+    #[cfg(feature = "server")]
+    fn default_visibility() -> Visibility {
+        Visibility::Public
+    }
+}
+
+#[cfg(all(test, feature = "server"))]
+mod tests {
+    use http::Request as HttpRequest;
+    use ruma_common::api::IncomingRequestExt as _;
+    use serde_json::{Value as JsonValue, json, to_vec as to_json_vec};
+
+    use super::v3::Request;
+    use crate::room::Visibility;
+
+    #[test]
+    fn visibility_defaults_to_public() {
+        let visibility = |body: JsonValue| {
+            let body = to_json_vec(&body).unwrap();
+            let request = HttpRequest::put(
+                "https://server.name/_matrix/client/v3/directory/list/room/!a:server.name",
+            )
+            .body(body.as_slice())
+            .unwrap();
+
+            Request::try_from_http_request(request, &["!a:server.name"]).unwrap().visibility
+        };
+
+        assert_eq!(visibility(json!({})), Visibility::Public);
+        assert_eq!(visibility(json!({ "visibility": "public" })), Visibility::Public);
+        assert_eq!(visibility(json!({ "visibility": "private" })), Visibility::Private);
     }
 }

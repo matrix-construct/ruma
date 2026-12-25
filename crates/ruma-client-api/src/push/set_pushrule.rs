@@ -242,6 +242,39 @@ pub mod v3 {
     struct ConditionalRequestBody {
         actions: ruma_common::push::Actions,
 
+        #[serde(default)]
         conditions: ruma_common::push::PushConditions,
+    }
+}
+
+#[cfg(all(test, feature = "server"))]
+mod tests {
+    use http::Request as HttpRequest;
+    use ruma_common::{api::IncomingRequestExt as _, push::NewPushRule};
+    use serde_json::{json, to_vec as to_json_vec};
+
+    use super::v3::Request;
+
+    #[test]
+    fn conditions_are_optional() {
+        let body = to_json_vec(&json!({ "actions": ["notify"] })).unwrap();
+        let rule = |kind: &str| {
+            let request = HttpRequest::put(format!(
+                "https://server.name/_matrix/client/v3/pushrules/global/{kind}/custom"
+            ))
+            .body(body.as_slice())
+            .unwrap();
+
+            Request::try_from_http_request(request, &[kind, "custom"]).unwrap().rule
+        };
+
+        for kind in ["override", "underride"] {
+            let (NewPushRule::Override(rule) | NewPushRule::Underride(rule)) = rule(kind) else {
+                panic!("{kind} should be a conditional rule");
+            };
+
+            assert!(rule.conditions.is_empty());
+            assert_eq!(rule.actions.len(), 1);
+        }
     }
 }
