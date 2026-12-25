@@ -58,7 +58,9 @@ impl<'de> Visitor<'de> for RoomNetworkVisitor {
         while let Some((key, value)) = access.next_entry::<String, JsonValue>()? {
             match key.as_str() {
                 "include_all_networks" => {
-                    include_all_networks = value.as_bool().unwrap_or(false);
+                    // A query string holds the flag as text.
+                    include_all_networks =
+                        value.as_bool().unwrap_or_else(|| value.as_str() == Some("true"));
                 }
                 "third_party_instance_id" => {
                     third_party_instance_id = value.as_str().map(|v| v.to_owned());

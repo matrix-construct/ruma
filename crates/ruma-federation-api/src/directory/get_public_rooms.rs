@@ -83,10 +83,36 @@ pub mod v1 {
 
     #[cfg(all(test, feature = "server"))]
     mod tests {
-        use ruma_common::api::OutgoingResponseExt as _;
+        use ruma_common::{
+            api::{IncomingRequestExt as _, OutgoingResponseExt as _, error::FromHttpRequestError},
+            directory::RoomNetwork,
+        };
         use serde_json::{Value as JsonValue, from_slice as from_json_slice, json};
 
-        use super::Response;
+        use super::{Request, Response};
+
+        #[test]
+        fn query_names_the_network() {
+            let irc = RoomNetwork::ThirdParty("irc".to_owned());
+
+            assert_eq!(network("").unwrap(), RoomNetwork::Matrix);
+            assert_eq!(network("?include_all_networks=false").unwrap(), RoomNetwork::Matrix);
+            assert_eq!(network("?include_all_networks=true").unwrap(), RoomNetwork::All);
+            assert_eq!(network("?third_party_instance_id=irc").unwrap(), irc);
+
+            network("?include_all_networks=true&third_party_instance_id=irc").unwrap_err();
+        }
+
+        fn network(query: &str) -> Result<RoomNetwork, FromHttpRequestError> {
+            let request = http::Request::builder()
+                .method(http::Method::GET)
+                .uri(format!("https://matrix.org/_matrix/federation/v1/publicRooms{query}"))
+                .body(b"" as &[u8])
+                .unwrap();
+
+            Request::try_from_http_request(request, &[] as &[&str])
+                .map(|request| request.room_network)
+        }
 
         #[test]
         fn response_without_other_pages_omits_the_tokens() {
