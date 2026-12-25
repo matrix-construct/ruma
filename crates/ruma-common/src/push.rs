@@ -985,10 +985,6 @@ pub enum InsertPushRuleError {
     /// The `before` or `after` rule could not be found.
     #[error("The before or after rule could not be found")]
     UnknownRuleId,
-
-    /// `before` has a higher priority than `after`.
-    #[error("before has a higher priority than after")]
-    BeforeHigherThanAfter,
 }
 
 /// The error type returned when trying modify a push rule that could not be found in a `Ruleset`.
@@ -1018,13 +1014,8 @@ where
         to = idx + 1;
     }
     if let Some(rule_id) = before {
-        let idx = set.get_index_of(rule_id).ok_or(InsertPushRuleError::UnknownRuleId)?;
-
-        if idx < to {
-            return Err(InsertPushRuleError::BeforeHigherThanAfter);
-        }
-
-        to = idx;
+        // Where the two disagree, `before` decides.
+        to = set.get_index_of(rule_id).ok_or(InsertPushRuleError::UnknownRuleId)?;
     }
 
     // `to` was read with the rule still at `from`, so taking the rule out from above it moves it up
@@ -2064,6 +2055,7 @@ mod tests {
         assert_eq!(moved(a, Some(e), None), "bcdea");
         assert_eq!(moved(a, Some(c), Some(d)), "bcade");
         assert_eq!(moved(a, Some(b), Some(e)), "bcdae");
+        assert_eq!(moved(a, Some(d), Some(c)), "bacde");
 
         assert_eq!(moved(e, None, Some(b)), "aebcd");
         assert_eq!(moved(e, Some(b), None), "abecd");
