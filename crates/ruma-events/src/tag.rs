@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, error::Error, fmt, str::FromStr};
 
 #[cfg(feature = "compat-tag-info")]
 use ruma_common::serde::deserialize_as_optional_number_or_string;
-use ruma_common::serde::deserialize_cow_str;
+use ruma_common::serde::{JsonObject, deserialize_cow_str};
 use ruma_macros::EventContent;
 use serde::{Deserialize, Serialize};
 
@@ -179,6 +179,10 @@ pub struct TagInfo {
         serde(default, deserialize_with = "deserialize_as_optional_number_or_string")
     )]
     pub order: Option<f64>,
+
+    /// Any other fields that a client stored with the tag.
+    #[serde(flatten, default, skip_serializing_if = "JsonObject::is_empty")]
+    pub data: JsonObject,
 }
 
 impl TagInfo {
@@ -201,7 +205,7 @@ mod tests {
             TagName::Favorite => TagInfo::new(),
             TagName::LowPriority => TagInfo::new(),
             TagName::ServerNotice => TagInfo::new(),
-            "u.custom".to_owned().into() => TagInfo { order: Some(0.9) }
+            "u.custom".to_owned().into() => TagInfo { order: Some(0.9), ..TagInfo::new() }
         };
 
         let content = TagEventContent { tags };
@@ -223,6 +227,8 @@ mod tests {
 
     #[test]
     fn deserialize_tag_info() {
+        let ordered = |order: f64| TagInfo { order: Some(order), ..TagInfo::new() };
+
         let json = json!({});
         assert_eq!(from_json_value::<TagInfo>(json).unwrap(), TagInfo::default());
 
@@ -230,18 +236,18 @@ mod tests {
         assert_eq!(from_json_value::<TagInfo>(json).unwrap(), TagInfo::default());
 
         let json = json!({ "order": 1 });
-        assert_eq!(from_json_value::<TagInfo>(json).unwrap(), TagInfo { order: Some(1.) });
+        assert_eq!(from_json_value::<TagInfo>(json).unwrap(), ordered(1.));
 
         let json = json!({ "order": 0.42 });
-        assert_eq!(from_json_value::<TagInfo>(json).unwrap(), TagInfo { order: Some(0.42) });
+        assert_eq!(from_json_value::<TagInfo>(json).unwrap(), ordered(0.42));
 
         #[cfg(feature = "compat-tag-info")]
         {
             let json = json!({ "order": "0.5" });
-            assert_eq!(from_json_value::<TagInfo>(json).unwrap(), TagInfo { order: Some(0.5) });
+            assert_eq!(from_json_value::<TagInfo>(json).unwrap(), ordered(0.5));
 
             let json = json!({ "order": ".5" });
-            assert_eq!(from_json_value::<TagInfo>(json).unwrap(), TagInfo { order: Some(0.5) });
+            assert_eq!(from_json_value::<TagInfo>(json).unwrap(), ordered(0.5));
         }
 
         #[cfg(not(feature = "compat-tag-info"))]
@@ -259,5 +265,26 @@ mod tests {
         assert_eq!(TagName::from("u.Work").display_name(), "Work");
         assert_eq!(TagName::from("rs.conduit.rules").display_name(), "rules");
         assert_eq!(TagName::from("Play").display_name(), "Play");
+    }
+
+    #[test]
+    fn tag_info_keeps_other_fields() {
+        let json = json!({
+            "order": 0.5,
+            "org.example.color": "blue",
+            "org.example.nested": { "a": [1] },
+            "org.example.none": null,
+        });
+        let info = from_json_value::<TagInfo>(json.clone()).unwrap();
+
+        assert_eq!(info.order, Some(0.5));
+        assert_eq!(to_json_value(info).unwrap(), json);
+
+        #[cfg(feature = "compat-tag-info")]
+        {
+            let json = json!({ "order": "0.5", "org.example.color": "blue" });
+            let info = from_json_value::<TagInfo>(json).unwrap();
+            assert_eq!(info.order, Some(0.5));
+        }
     }
 }
