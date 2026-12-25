@@ -221,11 +221,12 @@ pub struct CustomProfileFieldValue {
 #[cfg(test)]
 mod tests {
     use ruma_common::{canonical_json::assert_to_canonical_json_eq, owned_mxc_uri};
+    use serde::Deserializer;
     use serde_json::{from_value as from_json_value, json};
 
-    use super::ProfileFieldValue;
     #[cfg(feature = "unstable-msc4426")]
     use super::{CallProfileField, StatusProfileField};
+    use super::{ProfileFieldValue, ProfileFieldValueVisitor};
     #[cfg(feature = "unstable-msc4426")]
     use crate::SecondsSinceUnixEpoch;
 
@@ -265,6 +266,24 @@ mod tests {
         let value = from_json_value::<ProfileFieldValue>(json).unwrap();
         assert_eq!(value.field_name().as_str(), "custom_field");
         assert_eq!(value.value().as_str(), Some("value"));
+
+        // Fields besides the one asked for are skipped, whatever they hold.
+        let display_name = |json: &str| {
+            serde_json::Deserializer::from_str(json)
+                .deserialize_map(ProfileFieldValueVisitor::new(Some("displayname".into())))
+                .unwrap()
+        };
+
+        for json in [
+            r#"{ "avatar_url": { "nested": 1 }, "displayname": "Alice" }"#,
+            r#"{ "displayname": "Alice", "avatar_url": { "nested": 1 }, "custom": 2 }"#,
+        ] {
+            let expected = ProfileFieldValue::DisplayName("Alice".to_owned());
+
+            assert_eq!(display_name(json), Some(expected));
+        }
+
+        assert_eq!(display_name(r#"{ "avatar_url": "mxc://localhost/a" }"#), None);
 
         // Error if the object is empty.
         let json = json!({});

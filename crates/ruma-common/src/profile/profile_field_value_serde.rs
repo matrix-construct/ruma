@@ -1,6 +1,10 @@
 use std::fmt;
 
-use serde::{Deserialize, Serialize, Serializer, de, ser::SerializeMap};
+use serde::{
+    Deserialize, Serialize, Serializer,
+    de::{self, IgnoredAny},
+    ser::SerializeMap,
+};
 
 use super::{CustomProfileFieldValue, ProfileFieldName, ProfileFieldValue};
 
@@ -29,6 +33,8 @@ impl ProfileFieldValueVisitor {
             if self.0.as_ref().is_none_or(|field| key == *field) {
                 return Ok(Some(key));
             }
+
+            map.next_value::<IgnoredAny>()?;
         }
 
         Ok(None)
@@ -46,11 +52,12 @@ impl<'de> de::Visitor<'de> for ProfileFieldValueVisitor {
     where
         V: de::MapAccess<'de>,
     {
+        let is_named = self.0.is_some();
         let Some(field) = self.find_field_name(&mut map)? else {
             return Ok(None);
         };
 
-        Ok(Some(match field {
+        let value = match field {
             ProfileFieldName::AvatarUrl => ProfileFieldValue::AvatarUrl(map.next_value()?),
             ProfileFieldName::DisplayName => ProfileFieldValue::DisplayName(map.next_value()?),
             ProfileFieldName::TimeZone => ProfileFieldValue::TimeZone(map.next_value()?),
@@ -64,7 +71,12 @@ impl<'de> de::Visitor<'de> for ProfileFieldValueVisitor {
                     value: map.next_value()?,
                 })
             }
-        }))
+        };
+
+        // Other fields are skipped after the one asked for as they are before it.
+        while is_named && map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+
+        Ok(Some(value))
     }
 }
 
