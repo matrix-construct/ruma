@@ -372,10 +372,12 @@ pub mod v1 {
                         map.serialize_entry("highlight", &(*value == HighlightTweakValue::Yes))?;
                     }
                     Tweak::Sound(value) => map.serialize_entry("sound", value)?,
-                    Tweak::_Custom(_) => map.serialize_entry(
-                        &item.set_tweak(),
-                        &item.value().expect("Tweak::_Custom variant should return a custom value"),
-                    )?,
+                    // A tweak set without a value is sent as `true`, which is how the
+                    // specification reads a highlight tweak without one.
+                    Tweak::_Custom(_) => match item.value() {
+                        Some(value) => map.serialize_entry(&item.set_tweak(), &value)?,
+                        None => map.serialize_entry(&item.set_tweak(), &true)?,
+                    },
                     _ => unreachable!("variant added to Tweak not covered by _Custom"),
                 }
             }
@@ -495,6 +497,23 @@ pub mod v1 {
             assert!(from_json_value::<NotificationCounts>(json!({ "unread": null })).is_err(),);
             assert!(
                 from_json_value::<NotificationCounts>(json!({ "missed_calls": null })).is_err(),
+            );
+        }
+
+        #[test]
+        fn serialize_tweak_without_a_value() {
+            let off = from_json_value(json!(false)).unwrap();
+            let tweaks = vec![
+                Tweak::new("org.example.flash".into(), None).unwrap(),
+                Tweak::new("org.example.off".into(), off).unwrap(),
+            ];
+
+            let device = Device { tweaks, ..Device::new("org.example.app".into(), "key".into()) };
+            let device = to_json_value(device).unwrap();
+
+            assert_eq!(
+                device["tweaks"],
+                json!({ "org.example.flash": true, "org.example.off": false })
             );
         }
 
