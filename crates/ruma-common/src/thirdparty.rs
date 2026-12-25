@@ -10,7 +10,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    MilliSecondsSinceUnixEpoch, OwnedRoomAliasId, OwnedUserId, PrivOwnedStr, serde::StringEnum,
+    MilliSecondsSinceUnixEpoch, OwnedRoomAliasId, OwnedUserId, PrivOwnedStr,
+    serde::{JsonObject, StringEnum},
 };
 
 /// Metadata about a third party protocol.
@@ -185,16 +186,12 @@ pub struct Location {
     pub protocol: String,
 
     /// Information used to identify this third party location.
-    pub fields: BTreeMap<String, String>,
+    pub fields: JsonObject,
 }
 
 impl Location {
     /// Creates a new `Location` with the given alias, protocol and fields.
-    pub fn new(
-        alias: OwnedRoomAliasId,
-        protocol: String,
-        fields: BTreeMap<String, String>,
-    ) -> Self {
+    pub fn new(alias: OwnedRoomAliasId, protocol: String, fields: JsonObject) -> Self {
         Self { alias, protocol, fields }
     }
 }
@@ -210,12 +207,12 @@ pub struct User {
     pub protocol: String,
 
     /// Information used to identify this third party user.
-    pub fields: BTreeMap<String, String>,
+    pub fields: JsonObject,
 }
 
 impl User {
     /// Creates a new `User` with the given userid, protocol and fields.
-    pub fn new(userid: OwnedUserId, protocol: String, fields: BTreeMap<String, String>) -> Self {
+    pub fn new(userid: OwnedUserId, protocol: String, fields: JsonObject) -> Self {
         Self { userid, protocol, fields }
     }
 }
@@ -299,9 +296,9 @@ impl From<ThirdPartyIdentifierInit> for ThirdPartyIdentifier {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{from_value as from_json_value, json};
+    use serde_json::{from_value as from_json_value, json, to_value as to_json_value};
 
-    use super::{Medium, ThirdPartyIdentifier};
+    use super::{Location, Medium, ThirdPartyIdentifier, User};
     use crate::{MilliSecondsSinceUnixEpoch, assert_to_canonical_json_eq};
 
     #[test]
@@ -322,5 +319,25 @@ mod tests {
 
         assert_to_canonical_json_eq!(third_party_id, third_party_id_serialized.clone());
         assert_eq!(third_party_id, from_json_value(third_party_id_serialized).unwrap());
+    }
+
+    #[test]
+    fn third_party_fields_take_any_value() {
+        let fields = json!({ "id": 42, "nested": { "a": [true] }, "none": null, "text": "abc" });
+
+        let user = json!({ "userid": "@irc_a:server.name", "protocol": "irc", "fields": fields });
+        let parsed: User = from_json_value(user.clone()).unwrap();
+
+        assert_eq!(to_json_value(parsed).unwrap(), user);
+
+        let location =
+            json!({ "alias": "#irc_a:server.name", "protocol": "irc", "fields": fields });
+        let parsed: Location = from_json_value(location.clone()).unwrap();
+
+        assert_eq!(to_json_value(parsed).unwrap(), location);
+
+        let user = json!({ "userid": "@irc_a:server.name", "protocol": "irc", "fields": [] });
+
+        from_json_value::<User>(user).unwrap_err();
     }
 }
