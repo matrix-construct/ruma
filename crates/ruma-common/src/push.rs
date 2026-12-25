@@ -1027,9 +1027,11 @@ where
         to = idx;
     }
 
-    // `to` is a position within the set, and neither source is bounded by its
-    // length: a default position can sit past a set shorter than it, and `after`
-    // names the rule the new one follows, which may be the last.
+    // `to` was read with the rule still at `from`, so taking the rule out from above it moves it up
+    // by one.
+    let to = if from < to { to - 1 } else { to };
+
+    // A default position can sit past the end of a set shorter than it.
     let to = to.min(set.len().saturating_sub(1));
 
     // Only move the item if it's new or if it was positioned.
@@ -1067,14 +1069,15 @@ mod tests {
     use strass::assert_let;
 
     use super::{
-        AnyPushRule, ConditionalPushRule, NewConditionalPushRule, NewPushRule, NewSimplePushRule,
-        PatternedPushRule, Ruleset, SimplePushRule,
+        AnyPushRule, ConditionalPushRule, IndexSet, NewConditionalPushRule, NewPushRule,
+        NewSimplePushRule, PatternedPushRule, Ruleset, SimplePushRule,
         action::{Action, Tweak},
         condition::{
             EventMatchConditionData, PushCondition, PushConditionPowerLevelsCtx,
             PushConditionRoomCtx, RoomMemberCountConditionData, RoomMemberCountIs,
             SenderNotificationPermissionConditionData,
         },
+        insert_and_move_rule,
     };
     use crate::{
         assert_to_canonical_json_eq, owned_room_id, owned_user_id,
@@ -2001,6 +2004,19 @@ mod tests {
     }
 
     #[test]
+    fn insert_rule_past_the_end_of_its_set() {
+        let mut set = IndexSet::new();
+
+        for rule_id in ["a", "b"] {
+            let rule = NewConditionalPushRule::new(rule_id.into(), vec![].into(), vec![].into());
+
+            insert_and_move_rule(&mut set, ConditionalPushRule::from(rule), 9, None, None).unwrap();
+        }
+
+        assert_eq!(set.get_index_of("b"), Some(1));
+    }
+
+    #[test]
     fn insert_rule_after_the_last_rule_of_its_kind() {
         let mut set = Ruleset::new();
         let first = NewSimplePushRule::new(owned_room_id!("!a:server.name"), vec![].into());
@@ -2014,5 +2030,49 @@ mod tests {
         set.insert(NewPushRule::Room(second), Some("!a:server.name"), None).unwrap();
 
         assert_eq!(set.room.len(), 2);
+    }
+
+    #[test]
+    fn move_rule_next_to_its_anchor() {
+        const ROOMS: [&str; 5] = [
+            "!a:server.name",
+            "!b:server.name",
+            "!c:server.name",
+            "!d:server.name",
+            "!e:server.name",
+        ];
+
+        let new_rule = |room: &str| {
+            NewPushRule::Room(NewSimplePushRule::new(room.try_into().unwrap(), vec![].into()))
+        };
+
+        let moved = |rule: &str, after: Option<&str>, before: Option<&str>| {
+            let mut set = Ruleset::new();
+
+            for room in ROOMS.iter().rev() {
+                set.insert(new_rule(room), None, None).unwrap();
+            }
+
+            set.insert(new_rule(rule), after, before).unwrap();
+            set.room.iter().map(|rule| &rule.rule_id.as_str()[1..2]).collect::<String>()
+        };
+
+        let [a, b, c, d, e] = ROOMS;
+
+        assert_eq!(moved(a, None, Some(d)), "bcade");
+        assert_eq!(moved(a, Some(d), None), "bcdae");
+        assert_eq!(moved(a, Some(e), None), "bcdea");
+        assert_eq!(moved(a, Some(c), Some(d)), "bcade");
+        assert_eq!(moved(a, Some(b), Some(e)), "bcdae");
+
+        assert_eq!(moved(e, None, Some(b)), "aebcd");
+        assert_eq!(moved(e, Some(b), None), "abecd");
+        assert_eq!(moved(e, None, Some(a)), "eabcd");
+        assert_eq!(moved(e, Some(b), Some(c)), "abecd");
+
+        assert_eq!(moved(b, None, Some(c)), "abcde");
+        assert_eq!(moved(c, Some(b), None), "abcde");
+        assert_eq!(moved(c, None, Some(c)), "abcde");
+        assert_eq!(moved(c, Some(c), None), "abcde");
     }
 }
