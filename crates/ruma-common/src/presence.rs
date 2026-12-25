@@ -30,7 +30,12 @@ pub enum PresenceState {
     Online,
 
     /// Connected to the service and active but not available for chat.
+    ///
+    /// This uses the unstable prefix defined in [MSC3026]. The unprefixed name is read as well.
+    ///
+    /// [MSC3026]: https://github.com/matrix-org/matrix-spec-proposals/pull/3026
     #[cfg(feature = "unstable-msc3026")]
+    #[ruma_enum(rename = "org.matrix.msc3026.busy", alias = "busy")]
     Busy,
 
     /// Connected to the service but not available for chat.
@@ -170,5 +175,22 @@ impl PresenceStatus {
     /// unsupported fields only.
     pub fn data(&self) -> Cow<'_, JsonObject> {
         Cow::Borrowed(&self.data)
+    }
+}
+
+#[cfg(all(test, feature = "unstable-msc3026"))]
+mod tests {
+    use serde_json::{from_value as from_json_value, json, to_value as to_json_value};
+
+    use super::PresenceState;
+
+    #[test]
+    fn busy_is_read_under_both_names_and_written_under_the_unstable_one() {
+        for name in ["org.matrix.msc3026.busy", "busy"] {
+            let state = from_json_value::<PresenceState>(json!(name)).unwrap();
+
+            assert_eq!(state, PresenceState::Busy);
+            assert_eq!(to_json_value(state).unwrap(), json!("org.matrix.msc3026.busy"));
+        }
     }
 }
