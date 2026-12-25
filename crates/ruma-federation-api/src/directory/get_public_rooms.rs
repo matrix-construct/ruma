@@ -63,6 +63,7 @@ pub mod v1 {
         pub prev_batch: Option<String>,
 
         /// An estimate on the total number of public rooms, if the server has an estimate.
+        #[serde(skip_serializing_if = "Option::is_none")]
         pub total_room_count_estimate: Option<UInt>,
     }
 
@@ -77,6 +78,22 @@ pub mod v1 {
         /// Creates an empty `Response`.
         pub fn new() -> Self {
             Default::default()
+        }
+    }
+
+    #[cfg(all(test, feature = "server"))]
+    mod tests {
+        use ruma_common::api::OutgoingResponseExt as _;
+        use serde_json::{Value as JsonValue, from_slice as from_json_slice, json};
+
+        use super::Response;
+
+        #[test]
+        fn response_without_other_pages_omits_the_tokens() {
+            let response = Response::new().try_into_http_response::<Vec<u8>>().unwrap();
+            let body: JsonValue = from_json_slice(response.body()).unwrap();
+
+            assert_eq!(body, json!({ "chunk": [] }));
         }
     }
 }
