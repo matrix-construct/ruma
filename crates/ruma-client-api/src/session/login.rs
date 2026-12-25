@@ -247,8 +247,10 @@ pub mod v3 {
             // implementing Deserialize manually for Request, bc. `#[serde(flatten)]` breaks things.
             let mut data = JsonObject::deserialize(deserializer)?;
 
-            let login_type =
-                data["type"].as_str().ok_or_else(|| de::Error::missing_field("type"))?;
+            let login_type = data
+                .get("type")
+                .and_then(JsonValue::as_str)
+                .ok_or_else(|| de::Error::missing_field("type"))?;
             match login_type {
                 "m.login.password" => from_json_value(data.into()).map(Self::Password),
                 "m.login.token" => from_json_value(data.into()).map(Self::Token),
@@ -453,6 +455,15 @@ pub mod v3 {
 
         use super::{LoginInfo, Token};
         use crate::uiaa::UserIdentifier;
+
+        #[test]
+        fn deserialize_without_login_type() {
+            for json in [json!({}), json!({ "password": "ilovebananas" }), json!({ "type": 1 })] {
+                let error = from_json_value::<LoginInfo>(json).unwrap_err();
+
+                assert_eq!(error.to_string(), "missing field `type`");
+            }
+        }
 
         #[test]
         fn deserialize_login_type() {
