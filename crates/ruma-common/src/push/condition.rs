@@ -932,14 +932,16 @@ impl StrExt for str {
             let mut chunk_start = 0;
 
             for (i, c) in pattern.char_indices() {
-                if matches!(c, '?' | '*') && !prev_wildcard {
+                let is_wildcard = matches!(c, '?' | '*');
+
+                if is_wildcard && !prev_wildcard {
                     if i != 0 {
                         chunks.push(regex::escape(&pattern[chunk_start..i]));
                         chunk_start = i;
                     }
 
                     prev_wildcard = true;
-                } else if prev_wildcard {
+                } else if !is_wildcard && prev_wildcard {
                     let chunk = &pattern[chunk_start..i];
                     chunks.push(chunk.wildcards_to_regex());
 
@@ -1006,13 +1008,14 @@ impl StrExt for str {
     fn wildcards_to_regex(&self) -> String {
         // Simplify pattern to avoid performance issues:
         // - The glob `?**?**?` is equivalent to the glob `???*`
-        // - The glob `???*` is equivalent to the regex `.{3,}`
+        // - The glob `???*` is equivalent to the regex `(?s:.){3,}`, where the flag lets `.` match
+        //   a line break too
         let question_marks = self.matches('?').count();
 
         if self.contains('*') {
-            format!(".{{{question_marks},}}")
+            format!("(?s:.){{{question_marks},}}")
         } else {
-            format!(".{{{question_marks}}}")
+            format!("(?s:.){{{question_marks}}}")
         }
     }
 }
@@ -1204,6 +1207,21 @@ mod tests {
         assert!("foo ".matches_pattern("f*o ", true));
         assert!("foo  ".matches_pattern("f*o ", true));
         assert!(" foo  ".matches_pattern("f*o ", true));
+
+        // Word matching with adjacent wildcards
+        assert!("axyb".matches_pattern("a??b", true));
+        assert!(!"axb".matches_pattern("a??b", true));
+        assert!("ab".matches_pattern("a**b", true));
+        assert!("axyzb".matches_pattern("a**b", true));
+        assert!("axyzb".matches_pattern("a?*b", true));
+        assert!(!"ab".matches_pattern("a?*b", true));
+        assert!("Lunch plans".matches_pattern("lunc?*", true));
+        assert!(!"lunc".matches_pattern("lunc?*", true));
+        assert!("foobar".matches_pattern("foo???", true));
+
+        // Word matching with a wildcard over a line break
+        assert!("foo\nbar".matches_pattern("foo*bar", true));
+        assert!("foo\nbar".matches_pattern("foo?bar", true));
 
         // Glob matching
         assert!(!"foo bar".matches_pattern("foo", false));
