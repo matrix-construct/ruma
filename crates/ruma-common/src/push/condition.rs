@@ -159,7 +159,7 @@ impl PushCondition {
             Self::SenderNotificationPermission(condition) => condition.applies(event, context),
             #[cfg(feature = "unstable-msc3931")]
             Self::RoomVersionSupports(condition) => condition.applies(context),
-            Self::EventPropertyIs(condition) => condition.applies(event),
+            Self::EventPropertyIs(condition) => condition.applies(event, context),
             Self::EventPropertyContains(condition) => condition.applies(event),
             #[cfg(feature = "unstable-msc3664")]
             Self::RelatedEventMatch(condition) => condition.applies(event, context),
@@ -413,8 +413,12 @@ impl EventPropertyIsConditionData {
     /// # Arguments
     ///
     /// * `event` - The flattened JSON representation of a room message event.
-    fn applies(&self, event: &FlattenedJson) -> bool {
-        event.get(&self.key).is_some_and(|v| *v == self.value)
+    /// * `context` - The context of the room at the time of the event.
+    fn applies(&self, event: &FlattenedJson, context: &PushConditionRoomCtx) -> bool {
+        match self.key.as_str() {
+            "room_id" => self.value.as_str() == Some(context.room_id.as_str()),
+            key => event.get(key).is_some_and(|v| *v == self.value),
+        }
     }
 }
 
@@ -1810,5 +1814,20 @@ mod tests {
         assert_eq!(data["foo"], "bar");
 
         assert_to_canonical_json_eq!(condition, json);
+    }
+
+    #[apply(test!)]
+    async fn event_property_is_reads_the_room_id() {
+        let context = push_context();
+        let event = first_flattened_event();
+
+        let in_room = |room_id: &str| {
+            let condition = EventPropertyIsConditionData::new("room_id".into(), room_id.into());
+
+            PushCondition::EventPropertyIs(condition)
+        };
+
+        assert!(in_room("!room:server.name").applies(&event, &context).await);
+        assert!(!in_room("!other:server.name").applies(&event, &context).await);
     }
 }

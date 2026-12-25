@@ -56,13 +56,15 @@ impl FlattenedJson {
     }
 
     /// Get the value associated with the given `path`.
+    ///
+    /// A backslash that escapes neither a dot nor a backslash stands for itself.
     pub fn get(&self, path: &str) -> Option<&FlattenedJsonValue> {
-        self.map.get(path)
+        self.map.get(path).or_else(|| self.map.get(&escape_lone_backslashes(path)?))
     }
 
     /// Get the value associated with the given `path`, if it is a string.
     pub fn get_str(&self, path: &str) -> Option<&str> {
-        self.map.get(path).and_then(|v| v.as_str())
+        self.get(path).and_then(FlattenedJsonValue::as_str)
     }
 
     /// Whether this flattened JSON contains an `m.mentions` property under the `content` property.
@@ -78,6 +80,25 @@ impl FlattenedJson {
 /// This escapes the dots (`.`) and backslashes (`\`) in the key with a backslash.
 fn escape_key(key: &str) -> String {
     key.replace('\\', r"\\").replace('.', r"\.")
+}
+
+/// Escape every backslash in a path that escapes neither a dot nor a backslash.
+///
+/// Returns `None` if the path has no such backslash.
+fn escape_lone_backslashes(path: &str) -> Option<String> {
+    if !path.contains('\\') {
+        return None;
+    }
+
+    // Each piece is a character with the backslashes before it. Those pair up from the left, so an
+    // odd number of them leaves one to escape the character, which only a dot allows.
+    let pieces = path.split_inclusive(|c| c != '\\');
+    let is_lone = |piece: &str| piece.matches('\\').count() % 2 == 1 && !piece.ends_with('.');
+
+    pieces
+        .clone()
+        .any(is_lone)
+        .then(|| pieces.flat_map(|piece| [if is_lone(piece) { "\\" } else { "" }, piece]).collect())
 }
 
 /// The set of possible errors when converting to a JSON subset.
@@ -391,5 +412,30 @@ mod tests {
             },
         }));
         assert!(flattened.contains_mentions());
+    }
+
+    #[test]
+    fn get_reads_unknown_escapes_as_written() {
+        let flattened = FlattenedJson::from_value(json!({
+            "content": {
+                r"a\x": "escape",
+                "a.x": "dot",
+                r"b\.x": "both",
+                r"end\": "trailing",
+            },
+        }));
+
+        // `\x` is no escape sequence, so the backslash stands for itself.
+        assert_eq!(flattened.get_str(r"content.a\x"), Some("escape"));
+        assert_eq!(flattened.get_str(r"content.a\\x"), Some("escape"));
+        assert_eq!(flattened.get(r"content.a\x"), Some(&"escape".into()));
+
+        assert_eq!(flattened.get_str(r"content.a\.x"), Some("dot"));
+        assert_eq!(flattened.get_str(r"content.b\\\.x"), Some("both"));
+        assert_eq!(flattened.get_str(r"content.end\"), Some("trailing"));
+
+        assert_eq!(flattened.get_str("content.a.x"), None);
+        assert_eq!(flattened.get_str(r"content.b\.x"), None);
+        assert_eq!(flattened.get_str(r"content.c\x"), None);
     }
 }
