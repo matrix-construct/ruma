@@ -45,6 +45,7 @@ impl Serialize for PusherAction {
 
 #[derive(Debug, Deserialize)]
 struct PusherActionDeHelper {
+    #[serde(default)]
     kind: JsOption<String>,
 }
 
@@ -59,7 +60,6 @@ impl<'de> Deserialize<'de> for PusherAction {
         match kind {
             JsOption::Some(_) => Ok(Self::Post(from_raw_json_value(&json)?)),
             JsOption::Null => Ok(Self::Delete(from_raw_json_value(&json)?)),
-            // This is unreachable because we don't use `#[serde(default)]` on the field.
             JsOption::Undefined => Err(de::Error::missing_field("kind")),
         }
     }
@@ -158,5 +158,17 @@ mod tests {
         assert_let!(PusherAction::Delete(ids) = from_json_value(json).unwrap());
         assert_eq!(ids.pushkey, "abcdef");
         assert_eq!(ids.app_id, "my.matrix.app");
+    }
+
+    #[test]
+    fn deserialize_without_kind() {
+        let json = json!({
+            "pushkey": "abcdef",
+            "app_id": "my.matrix.app",
+        });
+
+        let error = from_json_value::<PusherAction>(json).unwrap_err();
+
+        assert_eq!(error.to_string(), "missing field `kind`");
     }
 }
