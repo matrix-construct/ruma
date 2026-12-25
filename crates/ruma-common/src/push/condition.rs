@@ -153,7 +153,9 @@ impl PushCondition {
             #[allow(deprecated)]
             Self::ContainsDisplayName => {
                 let Some(value) = event.get_str("content.body") else { return false };
-                value.matches_pattern(&context.user_display_name, true)
+                let name = &context.user_display_name;
+
+                !name.is_empty() && value.matches_pattern(name, true)
             }
             Self::RoomMemberCount(condition) => condition.applies(context),
             Self::SenderNotificationPermission(condition) => condition.applies(event, context),
@@ -1814,6 +1816,21 @@ mod tests {
         assert_eq!(data["foo"], "bar");
 
         assert_to_canonical_json_eq!(condition, json);
+    }
+
+    #[apply(test!)]
+    #[allow(deprecated)]
+    async fn empty_display_name_matches_no_message() {
+        let context = PushConditionRoomCtx { user_display_name: String::new(), ..push_context() };
+        let empty = FlattenedJson::from_value(json!({
+            "sender": "@worthy_whale:server.name",
+            "content": { "msgtype": "m.text", "body": "" },
+        }));
+
+        assert!(!PushCondition::ContainsDisplayName.applies(&empty, &context).await);
+        assert!(
+            !PushCondition::ContainsDisplayName.applies(&first_flattened_event(), &context).await
+        );
     }
 
     #[apply(test!)]
