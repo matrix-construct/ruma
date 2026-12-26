@@ -61,12 +61,14 @@ pub mod v3 {
     #[cfg_attr(not(ruma_unstable_exhaustive_types), non_exhaustive)]
     pub struct RoomMember {
         /// The display name of the user.
+        #[serde(skip_serializing_if = "Option::is_none")]
         pub display_name: Option<String>,
 
         /// The mxc avatar url of the user.
         ///
         /// If you activate the `compat-empty-string-null` feature, this field being an empty
         /// string in JSON will result in `None` here during deserialization.
+        #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(
             feature = "compat-empty-string-null",
             serde(default, deserialize_with = "ruma_common::serde::empty_string_as_none")
@@ -83,10 +85,15 @@ pub mod v3 {
 
     #[cfg(test)]
     mod tests {
-        use serde_json::{from_value as from_json_value, json};
+        use serde_json::{from_value as from_json_value, json, to_value as to_json_value};
         use strass::assert_variant_eq;
 
         use super::RoomMember;
+
+        #[test]
+        fn serialize_room_member_without_profile() {
+            assert_eq!(to_json_value(RoomMember::new()).unwrap(), json!({}));
+        }
 
         #[test]
         fn deserialize_room_member() {
