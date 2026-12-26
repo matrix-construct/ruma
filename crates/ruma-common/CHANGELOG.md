@@ -4,6 +4,7 @@
 
 Improvements:
 
+- Add the `M_INVALID_SIGNATURE` error code as `ErrorKind::InvalidSignature`.
 - Add stable and unstable activation token error codes for MSC4174.
 - Add the unstable federation proxy error codes for MSC4512.
 - Add the MSC4140 stable-route transition feature flag.

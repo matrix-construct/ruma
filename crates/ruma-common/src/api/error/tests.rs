@@ -1,12 +1,13 @@
 use ruma_common::api::{EndpointError, OutgoingResponseExt as _};
 use serde_json::{
     Value as JsonValue, from_slice as from_json_slice, from_value as from_json_value, json,
+    to_value as to_json_value,
 };
 use strass::assert_let;
 use web_time::{Duration, UNIX_EPOCH};
 
 use super::{
-    Error, ErrorBody, ErrorKind, LimitExceededErrorData, RetryAfter, StandardErrorBody,
+    Error, ErrorBody, ErrorCode, ErrorKind, LimitExceededErrorData, RetryAfter, StandardErrorBody,
     WrongRoomKeysVersionErrorData,
 };
 
@@ -27,6 +28,19 @@ fn deserialize_forbidden() {
 
     assert_eq!(deserialized.kind, ErrorKind::Forbidden);
     assert_eq!(deserialized.message, "You are not authorized to ban users in this room.");
+}
+
+#[test]
+fn invalid_signature_keeps_its_code() {
+    let body = json!({
+        "errcode": "M_INVALID_SIGNATURE",
+        "error": "The key is not signed.",
+    });
+    let deserialized: StandardErrorBody = from_json_value(body.clone()).unwrap();
+
+    assert_eq!(deserialized.kind, ErrorKind::InvalidSignature);
+    assert_eq!(deserialized.kind.errcode(), ErrorCode::InvalidSignature);
+    assert_eq!(to_json_value(deserialized).unwrap(), body);
 }
 
 #[test]

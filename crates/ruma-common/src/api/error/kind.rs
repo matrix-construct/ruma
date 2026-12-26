@@ -181,6 +181,12 @@ pub enum ErrorKind {
     /// room name.
     InvalidRoomState,
 
+    /// `M_INVALID_SIGNATURE`
+    ///
+    /// A signature the request needs is missing or cannot be verified. For example, an uploaded
+    /// self-signing key lacks the signature that vouches for it.
+    InvalidSignature,
+
     /// `M_INVALID_USERNAME`
     ///
     /// The desired user name is not valid.
@@ -559,6 +565,7 @@ impl ErrorKind {
             }
             ErrorKind::InvalidParam => ErrorCode::InvalidParam,
             ErrorKind::InvalidRoomState => ErrorCode::InvalidRoomState,
+            ErrorKind::InvalidSignature => ErrorCode::InvalidSignature,
             ErrorKind::InvalidUsername => ErrorCode::InvalidUsername,
             ErrorKind::InviteBlocked => ErrorCode::InviteBlocked,
             ErrorKind::KeyTooLarge => ErrorCode::KeyTooLarge,
@@ -1029,6 +1036,12 @@ pub enum ErrorCode {
     /// request is invalid, e.g. the user's `power_level` is set below that necessary to set the
     /// room name.
     InvalidRoomState,
+
+    /// `M_INVALID_SIGNATURE`
+    ///
+    /// A signature the request needs is missing or cannot be verified. For example, an uploaded
+    /// self-signing key lacks the signature that vouches for it.
+    InvalidSignature,
 
     /// `M_INVALID_USERNAME`
     ///

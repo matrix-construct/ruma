@@ -294,6 +294,7 @@ impl<'de> Visitor<'de> for ErrorKindVisitor {
             }
             ErrorCode::InvalidParam => ErrorKind::InvalidParam,
             ErrorCode::InvalidRoomState => ErrorKind::InvalidRoomState,
+            ErrorCode::InvalidSignature => ErrorKind::InvalidSignature,
             ErrorCode::InvalidUsername => ErrorKind::InvalidUsername,
             ErrorCode::InviteBlocked => ErrorKind::InviteBlocked,
             ErrorCode::KeyTooLarge => ErrorKind::KeyTooLarge,
@@ -516,6 +517,7 @@ impl Serialize for ErrorKind {
             | Self::GuestAccessForbidden
             | Self::InvalidParam
             | Self::InvalidRoomState
+            | Self::InvalidSignature
             | Self::InvalidUsername
             | Self::InviteBlocked
             | Self::KeyTooLarge
