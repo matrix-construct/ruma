@@ -462,6 +462,14 @@ pub enum ErrorKind {
     #[cfg(feature = "unstable-msc4174")]
     UnstableUnknownActivationToken,
 
+    /// `FI.MAU.MSC2815_UNREDACTED_CONTENT_DELETED`
+    ///
+    /// The server deleted the original content of a redacted event ([MSC2815]).
+    ///
+    /// [MSC2815]: https://github.com/matrix-org/matrix-spec-proposals/pull/2815
+    #[cfg(feature = "unstable-msc2815")]
+    UnstableUnredactedContentDeleted,
+
     /// `M_UNSUPPORTED_ROOM_VERSION`
     ///
     /// The request to `POST /_matrix/client/*/createRoom` used a room version that the server does
@@ -620,6 +628,10 @@ impl ErrorKind {
             ErrorKind::UnstableFedProxyPathNotAllowed => ErrorCode::UnstableFedProxyPathNotAllowed,
             #[cfg(feature = "unstable-msc4174")]
             ErrorKind::UnstableUnknownActivationToken => ErrorCode::UnstableUnknownActivationToken,
+            #[cfg(feature = "unstable-msc2815")]
+            ErrorKind::UnstableUnredactedContentDeleted => {
+                ErrorCode::UnstableUnredactedContentDeleted
+            }
             ErrorKind::UnsupportedRoomVersion => ErrorCode::UnsupportedRoomVersion,
             ErrorKind::UrlNotSet => ErrorCode::UrlNotSet,
             ErrorKind::UserDeactivated => ErrorCode::UserDeactivated,
@@ -1329,6 +1341,15 @@ pub enum ErrorCode {
     #[cfg(feature = "unstable-msc4174")]
     #[ruma_enum(rename = "ORG.MATRIX.MSC4174_UNKNOWN_ACTIVATION_TOKEN")]
     UnstableUnknownActivationToken,
+
+    /// `FI.MAU.MSC2815_UNREDACTED_CONTENT_DELETED`
+    ///
+    /// The server deleted the original content of a redacted event ([MSC2815]).
+    ///
+    /// [MSC2815]: https://github.com/matrix-org/matrix-spec-proposals/pull/2815
+    #[cfg(feature = "unstable-msc2815")]
+    #[ruma_enum(rename = "FI.MAU.MSC2815_UNREDACTED_CONTENT_DELETED")]
+    UnstableUnredactedContentDeleted,
 
     /// `M_UNSUPPORTED_ROOM_VERSION`
     UnsupportedRoomVersion,

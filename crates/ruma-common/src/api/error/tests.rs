@@ -17,6 +17,8 @@ mod activation_token;
 mod delayed_events;
 #[cfg(feature = "unstable-msc4512")]
 mod fed_proxy;
+#[cfg(feature = "unstable-msc2815")]
+mod unredacted_content;
 
 #[test]
 fn deserialize_forbidden() {

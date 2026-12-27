@@ -4,6 +4,7 @@
 
 Improvements:
 
+- Add the unstable deleted content error code for MSC2815.
 - Add the `M_INVALID_SIGNATURE` error code as `ErrorKind::InvalidSignature`.
 - Add stable and unstable activation token error codes for MSC4174.
 - Add the unstable federation proxy error codes for MSC4512.

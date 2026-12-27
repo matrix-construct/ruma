@@ -376,6 +376,10 @@ impl<'de> Visitor<'de> for ErrorKindVisitor {
             ErrorCode::UnstableFedProxyPathNotAllowed => ErrorKind::UnstableFedProxyPathNotAllowed,
             #[cfg(feature = "unstable-msc4174")]
             ErrorCode::UnstableUnknownActivationToken => ErrorKind::UnstableUnknownActivationToken,
+            #[cfg(feature = "unstable-msc2815")]
+            ErrorCode::UnstableUnredactedContentDeleted => {
+                ErrorKind::UnstableUnredactedContentDeleted
+            }
             ErrorCode::UnsupportedRoomVersion => ErrorKind::UnsupportedRoomVersion,
             ErrorCode::UrlNotSet => ErrorKind::UrlNotSet,
             ErrorCode::UserDeactivated => ErrorKind::UserDeactivated,
@@ -564,6 +568,8 @@ impl Serialize for ErrorKind {
             Self::UnstableFedProxyConnectionFailed
             | Self::UnstableFedProxyDestinationDenied
             | Self::UnstableFedProxyPathNotAllowed => {}
+            #[cfg(feature = "unstable-msc2815")]
+            Self::UnstableUnredactedContentDeleted => {}
             #[cfg(feature = "unstable-msc4306")]
             Self::ConflictingUnsubscription => {}
             #[cfg(feature = "unstable-msc4306")]
