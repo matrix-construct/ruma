@@ -20,6 +20,8 @@ use ruma_events::{
     AnySyncEphemeralRoomEvent, AnySyncStateEvent, AnySyncTimelineEvent, AnyToDeviceEvent,
     presence::PresenceEvent,
 };
+#[cfg(feature = "unstable-msc4354")]
+use serde::Serializer;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "unstable-msc4429")]
 use serde_json::Value as JsonValue;
@@ -372,9 +374,16 @@ pub struct JoinedRoom {
 
     /// The sticky events in the room that aren't recorded in the timeline of the room.
     ///
+    /// The section is serialized twice, as `sticky` and under its unstable name, since clients
+    /// read one or the other.
+    ///
     /// See [MSC4354](https://github.com/matrix-org/matrix-spec-proposals/pull/4354).
     #[cfg(feature = "unstable-msc4354")]
-    #[serde(rename = "msc4354_sticky", skip_serializing_if = "Sticky::is_empty")]
+    #[serde(
+        flatten,
+        serialize_with = "serialize_sticky",
+        skip_serializing_if = "Sticky::is_empty"
+    )]
     pub sticky: Sticky,
 
     /// The number of unread events since the latest read receipt.
@@ -696,6 +705,14 @@ impl Sticky {
     }
 }
 
+#[cfg(feature = "unstable-msc4354")]
+fn serialize_sticky<S>(sticky: &Sticky, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    serializer.collect_map([("msc4354_sticky", sticky), ("sticky", sticky)])
+}
+
 /// Information about room for rendering to clients.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[cfg_attr(not(ruma_unstable_exhaustive_types), non_exhaustive)]
@@ -944,10 +961,13 @@ mod tests {
         let duration = ev.sticky.map(|s| s.duration_ms.get());
         assert_eq!(duration, Some(300_000));
 
-        // Serialization uses the unstable key.
         let serialized = to_json_value(&joined_room).unwrap();
-        assert!(serialized.get("msc4354_sticky").is_some());
+        assert_eq!(serialized["sticky"], json!({ "events": [sticky_event] }));
+        assert_eq!(serialized["msc4354_sticky"], serialized["sticky"]);
+
+        let serialized = to_json_value(JoinedRoom::new()).unwrap();
         assert!(serialized.get("sticky").is_none());
+        assert!(serialized.get("msc4354_sticky").is_none());
     }
 }
 
