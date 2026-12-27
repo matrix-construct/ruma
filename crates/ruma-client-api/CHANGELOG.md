@@ -22,6 +22,8 @@ Bug fixes:
 Improvements:
 
 - Add the MSC4174 Web Push capability as `Capabilities::webpush` and `unstable_webpush`.
+- Add `stable_sticky_duration_ms`, sent as `sticky_duration_ms`, to `send_message_event::v3::Request`
+  and `send_delayed_event::v3::Request`, behind `unstable-msc4354`.
 - Add the MSC4174 `pushers/ack` endpoint as `push::ack_pusher::unstable`.
 - Add the MSC4174 Web Push pusher kinds and `Pusher::activated`, behind `unstable-msc4174`.
 - `push::set_pusher::v3::Response` carries a `created` flag mapping to 201 or 200.

@@ -62,6 +62,19 @@ pub struct Request {
     )]
     pub sticky_duration_ms: Option<StickyDurationMs>,
 
+    /// The duration the event stays sticky once sent, under its name in the Matrix specification.
+    ///
+    /// Both fields take the same durations. They are separate so that a request may carry both
+    /// names; a server reading both should prefer this one.
+    #[cfg(feature = "unstable-msc4354")]
+    #[serde(
+        default,
+        deserialize_with = "ruma_events::sticky::deserialize_requested",
+        skip_serializing_if = "Option::is_none",
+        rename = "sticky_duration_ms"
+    )]
+    pub stable_sticky_duration_ms: Option<StickyDurationMs>,
+
     /// The state key for a state event, including an empty key, or none for a message.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state_key: Option<StateKey>,
@@ -119,6 +132,8 @@ impl Request {
             delay_ms,
             #[cfg(feature = "unstable-msc4354")]
             sticky_duration_ms: None,
+            #[cfg(feature = "unstable-msc4354")]
+            stable_sticky_duration_ms: None,
             state_key,
             content,
             ts: None,
@@ -138,6 +153,7 @@ impl Response {
 #[cfg(all(test, feature = "server", feature = "unstable-msc4354"))]
 mod tests {
     use ruma_common::api::IncomingRequestExt as _;
+    use ruma_events::sticky::StickyDurationMs;
 
     use super::Request;
 
@@ -175,5 +191,18 @@ mod tests {
         let request = request(br#"{"delay_ms":1000,"content":{}}"#);
 
         assert_eq!(request.sticky_duration_ms, None);
+        assert_eq!(request.stable_sticky_duration_ms, None);
+    }
+
+    #[test]
+    fn deserialize_stable_sticky_duration() {
+        let request = request(
+            br#"{"delay_ms":1000,"sticky_duration_ms":7200000,"org.matrix.msc4354.sticky_duration_ms":300000,"content":{}}"#,
+        );
+
+        // Both names may be sent at once, and each is clamped to one hour.
+        assert_eq!(request.stable_sticky_duration_ms.map(StickyDurationMs::get), Some(3_600_000));
+
+        assert_eq!(request.sticky_duration_ms.map(StickyDurationMs::get), Some(300_000));
     }
 }
