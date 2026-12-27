@@ -6,14 +6,14 @@
 
 use std::time::Duration;
 
+#[cfg(feature = "unstable-msc4354")]
+use js_int::UInt;
 use ruma_common::{
     MilliSecondsSinceUnixEpoch, OwnedRoomId, OwnedTransactionId,
     api::{auth_scheme::AccessToken, request, response},
     metadata,
     serde::Raw,
 };
-#[cfg(feature = "unstable-msc4354")]
-use ruma_events::sticky::StickyDurationMs;
 use ruma_events::{AnyTimelineEventContent, StateKey, TimelineEventType};
 
 metadata! {
@@ -47,33 +47,26 @@ pub struct Request {
     #[serde(with = "crate::delayed_events::duration")]
     pub delay_ms: Duration,
 
-    /// The duration the event stays sticky once sent, from [MSC4354].
+    /// The requested sticky duration in milliseconds, from [MSC4354].
     ///
-    /// It cannot be combined with a state key. A server reading a duration over one hour clamps
-    /// it.
+    /// It cannot be combined with a state key. A server signs the duration as requested, but no
+    /// event stays sticky for longer than an hour.
     ///
     /// [MSC4354]: https://github.com/matrix-org/matrix-spec-proposals/pull/4354
     #[cfg(feature = "unstable-msc4354")]
     #[serde(
-        default,
-        deserialize_with = "ruma_events::sticky::deserialize_requested",
         skip_serializing_if = "Option::is_none",
         rename = "org.matrix.msc4354.sticky_duration_ms"
     )]
-    pub sticky_duration_ms: Option<StickyDurationMs>,
+    pub sticky_duration_ms: Option<UInt>,
 
-    /// The duration the event stays sticky once sent, under its name in the Matrix specification.
+    /// The requested sticky duration in milliseconds, under its name in the Matrix specification.
     ///
     /// Both fields take the same durations. They are separate so that a request may carry both
     /// names; a server reading both should prefer this one.
     #[cfg(feature = "unstable-msc4354")]
-    #[serde(
-        default,
-        deserialize_with = "ruma_events::sticky::deserialize_requested",
-        skip_serializing_if = "Option::is_none",
-        rename = "sticky_duration_ms"
-    )]
-    pub stable_sticky_duration_ms: Option<StickyDurationMs>,
+    #[serde(skip_serializing_if = "Option::is_none", rename = "sticky_duration_ms")]
+    pub stable_sticky_duration_ms: Option<UInt>,
 
     /// The state key for a state event, including an empty key, or none for a message.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -152,8 +145,8 @@ impl Response {
 
 #[cfg(all(test, feature = "server", feature = "unstable-msc4354"))]
 mod tests {
+    use js_int::uint;
     use ruma_common::api::IncomingRequestExt as _;
-    use ruma_events::sticky::StickyDurationMs;
 
     use super::Request;
 
@@ -174,7 +167,7 @@ mod tests {
             br#"{"delay_ms":1000,"org.matrix.msc4354.sticky_duration_ms":300000,"content":{}}"#,
         );
 
-        assert_eq!(request.sticky_duration_ms.map(|duration| duration.get()), Some(300_000));
+        assert_eq!(request.sticky_duration_ms, Some(uint!(300_000)));
     }
 
     #[test]
@@ -183,7 +176,7 @@ mod tests {
             br#"{"delay_ms":1000,"org.matrix.msc4354.sticky_duration_ms":7200000,"content":{}}"#,
         );
 
-        assert_eq!(request.sticky_duration_ms.map(|duration| duration.get()), Some(3_600_000));
+        assert_eq!(request.sticky_duration_ms, Some(uint!(7_200_000)));
     }
 
     #[test]
@@ -200,9 +193,8 @@ mod tests {
             br#"{"delay_ms":1000,"sticky_duration_ms":7200000,"org.matrix.msc4354.sticky_duration_ms":300000,"content":{}}"#,
         );
 
-        // Both names may be sent at once, and each is clamped to one hour.
-        assert_eq!(request.stable_sticky_duration_ms.map(StickyDurationMs::get), Some(3_600_000));
-
-        assert_eq!(request.sticky_duration_ms.map(StickyDurationMs::get), Some(300_000));
+        // Both names may be sent at once, and each is kept as requested.
+        assert_eq!(request.stable_sticky_duration_ms, Some(uint!(7_200_000)));
+        assert_eq!(request.sticky_duration_ms, Some(uint!(300_000)));
     }
 }

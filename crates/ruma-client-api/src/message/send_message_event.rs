@@ -7,14 +7,14 @@ pub mod v3 {
     //!
     //! [spec]: https://spec.matrix.org/v1.19/client-server-api/#put_matrixclientv3roomsroomidsendeventtypetxnid
 
+    #[cfg(feature = "unstable-msc4354")]
+    use js_int::UInt;
     use ruma_common::{
         MilliSecondsSinceUnixEpoch, OwnedEventId, OwnedRoomId, OwnedTransactionId,
         api::{auth_scheme::AccessToken, request, response},
         metadata,
         serde::Raw,
     };
-    #[cfg(feature = "unstable-msc4354")]
-    use ruma_events::sticky::StickyDurationMs;
     use ruma_events::{AnyMessageLikeEventContent, MessageLikeEventContent, MessageLikeEventType};
     use serde_json::value::to_raw_value as to_raw_json_value;
 
@@ -67,10 +67,10 @@ pub mod v3 {
         #[serde(skip_serializing_if = "Option::is_none", rename = "ts")]
         pub timestamp: Option<MilliSecondsSinceUnixEpoch>,
 
-        /// The duration to stick the event for.
+        /// The requested sticky duration in milliseconds.
         ///
-        /// Valid values are the integer range 0-3600000 (1 hour); a server reading a longer
-        /// requested duration clamps it.
+        /// A server signs the duration as requested, but no event stays sticky for longer than an
+        /// hour, so a client should not ask for more.
         /// The presence of this field indicates that the event should be sticky, this
         /// will give this event additional delivery guarantees.
         ///
@@ -81,26 +81,20 @@ pub mod v3 {
         #[cfg(feature = "unstable-msc4354")]
         #[ruma_api(query)]
         #[serde(
-            default,
-            deserialize_with = "ruma_events::sticky::deserialize_requested",
             skip_serializing_if = "Option::is_none",
             rename = "org.matrix.msc4354.sticky_duration_ms"
         )]
-        pub sticky_duration_ms: Option<StickyDurationMs>,
+        pub sticky_duration_ms: Option<UInt>,
 
-        /// The duration to stick the event for, under its name in the Matrix specification.
+        /// The requested sticky duration in milliseconds, under its name in the Matrix
+        /// specification.
         ///
         /// Both fields take the same durations. They are separate so that a request may carry both
         /// names; a server reading both should prefer this one.
         #[cfg(feature = "unstable-msc4354")]
         #[ruma_api(query)]
-        #[serde(
-            default,
-            deserialize_with = "ruma_events::sticky::deserialize_requested",
-            skip_serializing_if = "Option::is_none",
-            rename = "sticky_duration_ms"
-        )]
-        pub stable_sticky_duration_ms: Option<StickyDurationMs>,
+        #[serde(skip_serializing_if = "Option::is_none", rename = "sticky_duration_ms")]
+        pub stable_sticky_duration_ms: Option<UInt>,
     }
 
     /// Response type for the `create_message_event` endpoint.
@@ -172,6 +166,7 @@ pub mod v3 {
 mod tests {
     use std::borrow::Cow;
 
+    use js_int::uint;
     use ruma_common::{
         api::{
             MatrixVersion, OutgoingRequestExt as _, SupportedVersions, auth_scheme::SendAccessToken,
@@ -179,7 +174,7 @@ mod tests {
         owned_room_id,
         serde::Raw,
     };
-    use ruma_events::{MessageLikeEventType, sticky::StickyDurationMs};
+    use ruma_events::MessageLikeEventType;
     use serde_json::json;
 
     #[test]
@@ -195,7 +190,7 @@ mod tests {
             MessageLikeEventType::RoomMessage,
             Raw::new(&json!({ "body": "Hello" })).unwrap().cast_unchecked(),
         );
-        request.sticky_duration_ms = Some(StickyDurationMs::new_clamped(123_456_u32));
+        request.sticky_duration_ms = Some(uint!(123_456));
         let http_request: http::Request<Vec<u8>> = request
             .try_into_http_request(
                 "https://homeserver.tld",
@@ -213,8 +208,8 @@ mod tests {
 
 #[cfg(all(test, feature = "server", feature = "unstable-msc4354"))]
 mod server_tests {
+    use js_int::uint;
     use ruma_common::api::IncomingRequestExt as _;
-    use ruma_events::sticky::StickyDurationMs;
 
     use super::v3::Request;
 
@@ -235,7 +230,7 @@ mod server_tests {
         .unwrap();
 
         assert_eq!(request.room_id, "!roomid:example.org");
-        assert_eq!(request.sticky_duration_ms.map(|duration| duration.get()), Some(123_456));
+        assert_eq!(request.sticky_duration_ms, Some(uint!(123_456)));
     }
 
     #[test]
@@ -254,7 +249,7 @@ mod server_tests {
         )
         .unwrap();
 
-        assert_eq!(request.sticky_duration_ms.map(|duration| duration.get()), Some(3_600_000));
+        assert_eq!(request.sticky_duration_ms, Some(uint!(7_200_000)));
     }
 
     #[test]
@@ -291,9 +286,8 @@ mod server_tests {
         )
         .unwrap();
 
-        // Both names may be sent at once, and each is clamped to one hour.
-        assert_eq!(request.stable_sticky_duration_ms.map(StickyDurationMs::get), Some(3_600_000));
-
-        assert_eq!(request.sticky_duration_ms.map(StickyDurationMs::get), Some(123_456));
+        // Both names may be sent at once, and each is kept as requested.
+        assert_eq!(request.stable_sticky_duration_ms, Some(uint!(7_200_000)));
+        assert_eq!(request.sticky_duration_ms, Some(uint!(123_456)));
     }
 }

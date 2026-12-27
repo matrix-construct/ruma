@@ -8,6 +8,9 @@
 Breaking changes:
 
 - Make `spaces`, `room_types`, and `tags` in `sync_events::v4::request::ListFilters` optional.
+- The `sticky_duration_ms` and `stable_sticky_duration_ms` fields of
+  `send_message_event::v3::Request` and `send_delayed_event::v3::Request` are now `Option<UInt>`, so
+  a duration over an hour is kept as requested.
 
 Bug fixes:
 
