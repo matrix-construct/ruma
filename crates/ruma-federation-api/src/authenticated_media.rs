@@ -356,7 +356,7 @@ fn parse_multipart_body_part(
     // The part should start with a newline after the boundary. We need to ignore characters before
     // it in case of extra whitespaces, and for compatibility it might not have a CR.
     let headers_start = memchr::memchr(b'\n', &bytes[start..end])
-        .expect("the end boundary contains a newline")
+        .ok_or(MultipartMixedDeserializationError::MissingBodyPartInnerSeparator)?
         + start
         + 1;
 
@@ -519,6 +519,19 @@ mod tests {
             .unwrap();
 
         ResponseBody::try_from_http_response(response).unwrap_err();
+
+        // Missing newline after the boundary of the metadata part, then of the content part.
+        for body in [
+            b"\r\n--abcdef\r\n--abcdef\r\n\r\nsome plain text\r\n--abcdef--".as_slice(),
+            b"\r\n--abcdef\r\n\r\n{}\r\n--abcdef\r\n--abcdef--",
+        ] {
+            let response = http::Response::builder()
+                .header(http::header::CONTENT_TYPE, "multipart/mixed; boundary=abcdef")
+                .body(body)
+                .unwrap();
+
+            ResponseBody::try_from_http_response(response).unwrap_err();
+        }
 
         // Control character in header.
         let body = b"\r\n--abcdef\r\n\r\n{}\r\n--abcdef\r\nContent-Type: text/plain\r\nContent-Disposition: inline; filename=\"my\nfile\"\r\nsome plain text\r\n--abcdef--";
