@@ -102,7 +102,16 @@ impl RoomServerAclEventContent {
     }
 
     fn matches(a: &[String], s: &str) -> bool {
-        a.iter().any(|p| WildMatch::new_case_insensitive(p).matches(s))
+        // `WildMatch` folds some other letters to ASCII, so only ASCII text may skip it.
+        let host_is_ascii = s.is_ascii();
+
+        a.iter().any(|p| {
+            if host_is_ascii && p.is_ascii() && !p.contains(['*', '?']) {
+                p.eq_ignore_ascii_case(s)
+            } else {
+                WildMatch::new_case_insensitive(p).matches(s)
+            }
+        })
     }
 
     fn contains(a: &[String], s: &str) -> bool {
@@ -236,5 +245,33 @@ mod tests {
         assert!(acl_event.is_allowed(server_name!("good.ServEr")));
         assert!(acl_event.is_allowed(server_name!("good.server")));
         assert!(acl_event.is_allowed(server_name!("GOOD.SERVER")));
+    }
+
+    #[test]
+    fn acl_entries_without_wildcards() {
+        let acl_event = RoomServerAclEventContent {
+            allow_ip_literals: true,
+            allow: vec!["*".to_owned()],
+            deny: vec![
+                "Evil.Example".to_owned(),
+                "\u{212A}elvin.example".to_owned(),
+                String::new(),
+            ],
+        };
+
+        assert!(!acl_event.is_allowed(server_name!("evil.example")));
+        assert!(!acl_event.is_allowed(server_name!("EVIL.example:8448")));
+        assert!(!acl_event.is_allowed(server_name!("kelvin.example")));
+        assert!(acl_event.is_allowed(server_name!("sub.evil.example")));
+        assert!(acl_event.is_allowed(server_name!("evil.example.org")));
+        assert!(acl_event.is_allowed(server_name!("evil-example")));
+
+        let acl_event = RoomServerAclEventContent {
+            allow_ip_literals: true,
+            allow: Vec::new(),
+            deny: vec!["kelvin.example".to_owned()],
+        };
+
+        assert!(acl_event.deny_matches("\u{212A}elvin.example"));
     }
 }
